@@ -1,320 +1,369 @@
-import { router, type Href } from 'expo-router';
-import { useMemo } from 'react';
-import { View } from 'react-native';
+import { CURRENCY_INFO } from '@femate/shared';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { RefreshControl, View } from 'react-native';
+import Animated, {
+  Extrapolation,
+  FadeInDown,
+  interpolate,
+  ReduceMotion,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FamilySummary } from '@/components/FamilySummary';
+import { GlassButton, HeroGradient } from '@/components/hero';
 import { Icon, type IconName } from '@/components/Icon';
 import { InsightCard } from '@/components/InsightCard';
-import {
-  CircleAction,
-  HeroButton,
-  HeroHeader,
-  SectionTitle,
-  SlateLoading,
-  SlatePage,
-  SlateProgress,
-  SlateRow,
-  useSlate,
-} from '@/components/slate';
-import { Banner, ErrorRow, PressableScale, Text } from '@/components/ui';
-import { categoryIcon, sourceLabel } from '@/lib/categories';
-import { useCurrency } from '@/lib/currency';
-import { categoryLabel, formatAmount, formatMoney, formatTime, greeting } from '@/lib/format';
-import { periodRange } from '@/lib/period';
-import { useAccounts, useActions, useDailySummary, useInsight, useMe, usePeriodSummary, useTransactions } from '@/lib/queries';
-import { useTheme } from '@/theme';
+import { MoneyCountUp } from '@/components/MoneyCountUp';
+import { TAB_BAR_SPACE } from '@/components/PillTabBar';
+import { Skeleton, SkeletonRow } from '@/components/Skeleton';
+import { SectionTitle } from '@/components/slate';
+import { StackedCard } from '@/components/StackedCard';
+import { TxRow } from '@/components/TxRow';
+import { Banner, ErrorRow, PressableScale, ProgressBar, Text } from '@/components/ui';
 import { useT } from '@/i18n';
-import { CountUp, Stagger } from '@/components/motion';
+import { useCurrency } from '@/lib/currency';
+import { formatAmount, formatMoney } from '@/lib/format';
+import { useAccounts, useActions, useCard, useDailySummary, useFamily, useInsight, useMe, useTransactions } from '@/lib/queries';
+import { useTheme } from '@/theme';
 
-// Home answers three questions in this order: how much can I still spend today, what should I do about it,
-// and where is my money. Everything else is one tap away.
+// Home after the reference: the balance hero (avatar, card, bell), round-pill actions, what needs you, today's
+// limit, the family budget and the latest transactions. The hero folds into a compact bar as you scroll.
 export default function Home() {
   const cur = useCurrency();
   const { c } = useTheme();
-  const sl = useSlate();
-  const { t } = useT();
+  const { t, tn } = useT();
+  const insets = useSafeAreaInsets();
   const me = useMe();
   const accounts = useAccounts();
   const summary = useDailySummary();
   const insight = useInsight();
   const txs = useTransactions();
   const pending = useActions('pending');
-  // This month's categories come from the server's totals, not from the last few transactions.
-  const month = useMemo(() => periodRange('month'), []);
-  const period = usePeriodSummary(month.from, month.to);
+  const card = useCard();
+  const family = useFamily();
+  const [heroH, setHeroH] = useState(400);
 
   const refreshing = accounts.isRefetching || summary.isRefetching || txs.isRefetching;
   const refresh = () =>
-    void Promise.all([accounts.refetch(), summary.refetch(), txs.refetch(), pending.refetch(), insight.refetch(), period.refetch()]);
-
-  const categories = useMemo(() => {
-    const all = (period.data?.byCategory ?? [])
-      .filter((x) => x.category !== 'transfer' && x.amount > 0)
-      .sort((a, b) => b.amount - a.amount);
-    const sum = all.reduce((n, x) => n + x.amount, 0);
-    return { top: all.slice(0, 4), sum };
-  }, [period.data]);
+    void Promise.all([accounts.refetch(), summary.refetch(), txs.refetch(), pending.refetch(), insight.refetch(), family.refetch()]);
 
   const total = (accounts.data ?? []).reduce((n, a) => n + a.balance, 0);
   const noMoneyYet = !!accounts.data && accounts.data.every((a) => a.balance === 0) && txs.data?.items.length === 0;
   const cashBelowZero = (accounts.data?.find((a) => a.type === 'cash')?.balance ?? 0) < 0;
   const s = summary.data;
-  const spentRatio = s ? s.todaySpent / Math.max(1, s.dailyAllowance) : 0;
   const over = s ? s.remainingToday < 0 : false;
+  const pendingCount = pending.data?.length ?? 0;
   const firstPending = pending.data?.[0];
-  const firstName = me.data?.name.split(' ')[0];
+  const familyWaiting = family.data?.role === 'manager' ? family.data.requests.filter((r) => r.status === 'pending').length : 0;
+  const theCard = card.data?.card;
+  const info = CURRENCY_INFO[cur];
+  const money = (n: number) => formatMoney(n, cur);
 
-  const actions: { label: string; icon: IconName; href: Href }[] = [
-    { label: t('Expense'), icon: 'plus', href: '/add' },
-    { label: t('Add money'), icon: 'wallet', href: { pathname: '/money', params: { mode: 'add' } } },
-    { label: t('Move'), icon: 'transfer', href: { pathname: '/money', params: { mode: 'move' } } },
-    { label: t('Fix cash'), icon: 'tune', href: { pathname: '/money', params: { mode: 'set', account: 'cash' } } },
-  ];
-  const accountIcon: Record<string, IconName> = { card: 'card', savings: 'savings', cash: 'cash' };
+  // The compact bar fades in as the hero scrolls away; the hero fades and lags behind a little.
+  const y = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    y.value = e.contentOffset.y;
+  });
+  const compact = useAnimatedStyle(() => {
+    const p = interpolate(y.value, [heroH - 210, heroH - 130], [0, 1], Extrapolation.CLAMP);
+    return { opacity: p, transform: [{ translateY: (1 - p) * -10 }] };
+  });
+  const heroFade = useAnimatedStyle(() => ({
+    opacity: interpolate(y.value, [0, heroH - 170], [1, 0], Extrapolation.CLAMP),
+    transform: [{ translateY: interpolate(y.value, [0, heroH], [0, heroH * 0.35], Extrapolation.CLAMP) }],
+  }));
 
-  const hero = (
-    <HeroHeader
-      title={firstName ? t('Hello, {name}', { name: firstName }) : greeting()}
-      right={<HeroButton icon="sliders" label={t('Settings')} onPress={() => router.push('/settings')} />}
+  const initials = (me.data?.name ?? '')
+    .split(' ')
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+  const avatar = (size: number) => (
+    <PressableScale
+      onPress={() => router.push('/settings')}
+      accessibilityRole="button"
+      accessibilityLabel={t('Profile and settings')}
+      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.brand, alignItems: 'center', justifyContent: 'center' }}
     >
-      {s ? (
-        <>
-          <View style={{ gap: 4 }}>
-            <Text variant="footnote" color={over ? '#F5B65C' : sl.heroMuted} weight={over ? '600' : '400'} style={{ fontSize: 14 }}>
-              {over ? t('Over today’s limit by') : t('You can still spend today')}
-            </Text>
-            <CountUp
-              variant="largeTitle"
-              tabular
-              color={over ? '#F5B65C' : sl.heroText}
-              style={{ fontSize: 44, lineHeight: 52, letterSpacing: -1 }}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              value={Math.abs(s.remainingToday)}
-              format={(n) => formatMoney(n, cur)}
-            />
-          </View>
-          <View style={{ gap: 10 }}>
-            <SlateProgress value={spentRatio} onHero />
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
-              <Text variant="footnote" color={sl.heroMuted} tabular>
-                {t('Spent {amount}', { amount: formatAmount(s.todaySpent, cur) })}
-              </Text>
-              <Text variant="footnote" color={sl.heroMuted} tabular>
-                {t('Daily limit {amount}', { amount: formatAmount(s.dailyAllowance, cur) })}
-              </Text>
-            </View>
-          </View>
-        </>
-      ) : summary.isError ? (
-        <ErrorRow message={t('Couldn’t load today’s limit.')} onRetry={() => void summary.refetch()} />
-      ) : (
-        <View style={{ height: 120, justifyContent: 'center' }}>
-          <SlateLoading />
-        </View>
-      )}
-    </HeroHeader>
+      <Text style={{ fontSize: size * 0.38, color: c.onBrand }} weight="700">
+        {initials || '·'}
+      </Text>
+    </PressableScale>
+  );
+  const headerIcons = (
+    <View style={{ flexDirection: 'row', gap: 10 }}>
+      <GlassButton icon="card" label={t('FeMate card')} onPress={() => router.push('/card')} />
+      <GlassButton icon="bell" label={t('Agent')} badge={pendingCount || undefined} onPress={() => router.push('/(tabs)/activity')} />
+    </View>
   );
 
   return (
-    <SlatePage tabs hero={hero} refreshing={refreshing} onRefresh={refresh}>
-      {/* Quick actions, round icons with labels under them. */}
-      <View style={{ flexDirection: 'row' }}>
-        {actions.map((a) => (
-          <CircleAction key={a.label} icon={a.icon} label={a.label} active={a.label === t('Expense')} onPress={() => router.push(a.href)} />
-        ))}
-      </View>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.secondary} />}
+        contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_SPACE + 28 }}
+      >
+        {/* Hero */}
+        <View onLayout={(e) => setHeroH(e.nativeEvent.layout.height)} style={{ borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' }}>
+          <HeroGradient style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+          <Animated.View style={[{ paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: 20 }, heroFade]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              {avatar(44)}
+              {headerIcons}
+            </View>
 
-      {firstPending || noMoneyYet || cashBelowZero ? (
-        <View style={{ gap: 10 }}>
-          {firstPending ? (
-            <Banner
-              tone="warn"
-              icon="shieldAlert"
-              title={
-                firstPending.type === 'transfer_to_savings'
-                  ? t('Move {amount} to Savings?', { amount: formatMoney(firstPending.amount ?? 0, cur) })
-                  : t('Set a food budget?')
-              }
-              subtitle={t('Waiting for your approval')}
-              onPress={() => router.push({ pathname: '/action/[id]', params: { id: firstPending.id } })}
-            />
-          ) : null}
-          {noMoneyYet ? (
-            <Banner
-              tone="success"
-              icon="wallet"
-              title={t('Add the money you have')}
-              subtitle={t('Your card, cash and savings start at zero. Tap to enter what you really have.')}
+            <PressableScale
               onPress={() => router.push('/balances')}
-            />
-          ) : cashBelowZero ? (
-            <Banner
-              tone="warn"
-              icon="cash"
-              title={t('Your cash is below zero')}
-              subtitle={t('You recorded more cash spending than you had. Tap to set what’s in your wallet.')}
-              onPress={() => router.push({ pathname: '/money', params: { mode: 'set', account: 'cash' } })}
-            />
-          ) : null}
-        </View>
-      ) : null}
+              accessibilityRole="button"
+              accessibilityLabel={t('Balance')}
+              hapticOnPress={false}
+              style={{ alignItems: 'center', marginTop: 26, gap: 2 }}
+            >
+              <Text variant="callout" color="rgba(255,255,255,0.6)">
+                {t('Balance')}
+              </Text>
+              {accounts.data ? (
+                <MoneyCountUp
+                  value={total}
+                  format={(n) => (info.symbolFirst ? money(n) : formatAmount(n, cur))}
+                  suffix={info.symbolFirst ? undefined : info.symbol}
+                  dimColor="rgba(255,255,255,0.45)"
+                  style={{ color: '#FFFFFF', fontSize: 52, lineHeight: 60, fontWeight: '700', letterSpacing: -2 }}
+                />
+              ) : accounts.isError ? (
+                <Text variant="callout" color="rgba(255,255,255,0.6)" style={{ height: 60, lineHeight: 60 }}>
+                  {t('Couldn’t load your balances.')}
+                </Text>
+              ) : (
+                <View style={{ height: 60, justifyContent: 'center' }}>
+                  <Skeleton onHero width={230} height={46} radius={12} />
+                </View>
+              )}
+            </PressableScale>
 
-      {/* What to do about it: the assistant's check-in, only when something needs attention. */}
-      {insight.data?.status === 'over' ? <InsightCard insight={insight.data} compact /> : null}
-
-      {/* Shared family budget, when the user is in a family. */}
-      <FamilySummary />
-
-      {/* Where the money is. */}
-      <View style={{ gap: 12 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
-          <SectionTitle title={t('Balances')} />
-          <Text variant="callout" color="secondary" tabular numberOfLines={1} style={{ flexShrink: 1 }}>
-            {accounts.data ? formatMoney(total, cur) : '…'}
-          </Text>
-        </View>
-        {accounts.isError ? <ErrorRow message={t('Couldn’t load your balances.')} onRetry={() => void accounts.refetch()} /> : null}
-        {accounts.isLoading ? <SlateLoading /> : null}
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {(accounts.data ?? []).map((a) => {
-            const tile = (
-              <>
+            <View style={{ alignItems: 'center', marginTop: 8, minHeight: 30 }}>
+              {s ? (
                 <View
                   style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 17,
-                    borderWidth: 1,
-                    borderColor: c.separator,
-                    backgroundColor: c.bg,
+                    flexDirection: 'row',
                     alignItems: 'center',
-                    justifyContent: 'center',
+                    gap: 6,
+                    paddingHorizontal: 12,
+                    height: 30,
+                    borderRadius: 15,
+                    backgroundColor: c.glass,
+                    borderWidth: 1,
+                    borderColor: c.glassEdge,
                   }}
                 >
-                  <Icon name={accountIcon[a.type] ?? 'cash'} size={17} color={c.label} />
+                  <Icon name={over ? 'arrowDownRight' : 'arrowUpRight'} size={14} color={over ? '#F5B65C' : c.brand} strokeWidth={2.4} />
+                  <Text variant="footnote" weight="600" tabular color="#FFFFFF">
+                    {formatAmount(Math.abs(s.remainingToday), cur)}{' '}
+                    <Text variant="footnote" color="rgba(255,255,255,0.6)">
+                      {over ? t('over today’s limit') : t('left to spend today')}
+                    </Text>
+                  </Text>
                 </View>
-                <Text variant="caption" color="secondary" numberOfLines={1}>
-                  {t(a.name)}
-                </Text>
-                <Text variant="callout" weight="600" tabular numberOfLines={1} adjustsFontSizeToFit>
-                  {formatAmount(a.balance, cur)}
-                </Text>
-              </>
-            );
-            const box = { backgroundColor: c.card, borderRadius: 20, padding: 14, gap: 8 };
-            // The card account opens the FeMate card screen.
-            return (
-              <View key={a.id} style={{ flex: 1 }}>
-                {a.type === 'card' ? (
-                  <PressableScale
-                    onPress={() => router.push('/card')}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('{name}, open FeMate card', { name: t(a.name) })}
-                    style={box}
-                  >
-                    {tile}
-                  </PressableScale>
-                ) : (
-                  <View style={box}>{tile}</View>
-                )}
-              </View>
-            );
-          })}
-        </View>
-      </View>
+              ) : summary.isLoading ? (
+                <Skeleton onHero width={170} height={30} radius={15} />
+              ) : null}
+            </View>
 
-      {categories.top.length ? (
-        <View style={{ gap: 14 }}>
-          <SectionTitle title={t('This month')} action={t('Reports')} onAction={() => router.push('/reports')} />
-          <View style={{ backgroundColor: c.card, borderRadius: 24, padding: 18, gap: 14 }}>
-            <View style={{ gap: 2 }}>
-              <Text variant="footnote" color="secondary">
-                {t('Spent this month')}
-              </Text>
-              <Text variant="title" tabular numberOfLines={1} adjustsFontSizeToFit>
-                {formatMoney(categories.sum, cur)}
-              </Text>
+            <View style={{ marginTop: 22 }}>
+              <StackedCard
+                lastFour={theCard?.lastFour}
+                expiry={theCard ? `${theCard.expMonth} / ${theCard.expYear.slice(-2)}` : undefined}
+                network={theCard?.network}
+                frozen={theCard?.frozen}
+                onPress={() => router.push('/card')}
+              />
             </View>
-            {/* One segmented bar: each category's share, darkest first. */}
-            <View style={{ flexDirection: 'row', gap: 4 }}>
-              {categories.top.map((x, i) => (
-                <View
-                  key={x.category}
-                  style={{
-                    flex: Math.max(0.06, x.amount / Math.max(1, categories.sum)),
-                    height: 8,
-                    borderRadius: 4,
-                    backgroundColor: c.categoryShades[i] ?? c.fill2,
-                  }}
-                />
-              ))}
-            </View>
-            <View>
-              {categories.top.map((x, i) => (
-                <SlateRow
-                  key={x.category}
-                  icon={categoryIcon[x.category]}
-                  title={categoryLabel[x.category]}
-                  last={i === categories.top.length - 1}
-                  right={
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <Text variant="callout" weight="600" tabular>
-                        {formatAmount(x.amount, cur)}
-                      </Text>
-                      <Text variant="footnote" color="secondary" tabular style={{ width: 36, textAlign: 'right' }}>
-                        {Math.round((x.amount / Math.max(1, categories.sum)) * 100)}%
-                      </Text>
-                    </View>
+          </Animated.View>
+        </View>
+
+        <View style={{ paddingHorizontal: 16, paddingTop: 16, gap: 18 }}>
+          {/* Deposit · swap · Withdraw, as in the reference, mapped to FeMate's money actions */}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <ActionPill icon="arrowUpRight" label={t('Add money')} onPress={() => router.push({ pathname: '/money', params: { mode: 'add' } })} />
+            <PressableScale
+              onPress={() => router.push({ pathname: '/money', params: { mode: 'move' } })}
+              accessibilityRole="button"
+              accessibilityLabel={t('Move')}
+              style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: c.fill, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Icon name="swap" size={20} color={c.label} />
+            </PressableScale>
+            <ActionPill
+              icon="arrowDownRight"
+              label={t('Fix cash')}
+              onPress={() => router.push({ pathname: '/money', params: { mode: 'set', account: 'cash' } })}
+            />
+          </View>
+
+          {firstPending || familyWaiting || noMoneyYet || cashBelowZero ? (
+            <Animated.View entering={FadeInDown.reduceMotion(ReduceMotion.System)} style={{ gap: 10 }}>
+              {firstPending ? (
+                <Banner
+                  tone="warn"
+                  icon="shieldAlert"
+                  title={
+                    firstPending.type === 'transfer_to_savings'
+                      ? t('Move {amount} to Savings?', { amount: formatMoney(firstPending.amount ?? 0, cur) })
+                      : t('Set a food budget?')
                   }
+                  subtitle={t('Waiting for your approval')}
+                  onPress={() => router.push({ pathname: '/action/[id]', params: { id: firstPending.id } })}
                 />
+              ) : null}
+              {familyWaiting ? (
+                <Banner
+                  tone="warn"
+                  icon="family"
+                  title={tn('{n} family request waiting|{n} family requests waiting', familyWaiting)}
+                  subtitle={t('Tap to approve or decline.')}
+                  onPress={() => router.push('/(tabs)/family')}
+                />
+              ) : null}
+              {noMoneyYet ? (
+                <Banner
+                  tone="success"
+                  icon="wallet"
+                  title={t('Add the money you have')}
+                  subtitle={t('Your card, cash and savings start at zero. Tap to enter what you really have.')}
+                  onPress={() => router.push('/balances')}
+                />
+              ) : cashBelowZero ? (
+                <Banner
+                  tone="warn"
+                  icon="cash"
+                  title={t('Your cash is below zero')}
+                  subtitle={t('You recorded more cash spending than you had. Tap to set what’s in your wallet.')}
+                  onPress={() => router.push({ pathname: '/money', params: { mode: 'set', account: 'cash' } })}
+                />
+              ) : null}
+            </Animated.View>
+          ) : null}
+
+          {/* Today */}
+          {s ? (
+            <View style={{ gap: 10, padding: 16, borderRadius: 22, backgroundColor: c.card }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <Text variant="headline">{t('Today')}</Text>
+                <Text variant="footnote" color="secondary" tabular>
+                  <Text variant="footnote" weight="700" tabular>
+                    {formatAmount(s.todaySpent, cur)}
+                  </Text>{' '}
+                  / {formatAmount(s.dailyAllowance, cur)}
+                </Text>
+              </View>
+              <ProgressBar value={s.todaySpent / Math.max(1, s.dailyAllowance)} color={over ? c.warn : c.positive} track={c.fill} height={8} />
+              <Text variant="footnote" color="secondary">
+                {over ? t('You’re over today’s limit. Tomorrow’s limit will be a little lower.') : t('Stay inside the limit and the month lands on budget.')}
+              </Text>
+            </View>
+          ) : summary.isError ? (
+            <ErrorRow message={t('Couldn’t load today’s limit.')} onRetry={() => void summary.refetch()} />
+          ) : (
+            <Skeleton height={100} radius={22} />
+          )}
+
+          {insight.data?.status === 'over' ? <InsightCard insight={insight.data} compact /> : null}
+
+          {/* Family: the shared budget, or an invitation to start one */}
+          {family.data ? (
+            <FamilySummary />
+          ) : family.data === null ? (
+            <PressableScale
+              onPress={() => router.push('/(tabs)/family')}
+              accessibilityRole="button"
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 22, backgroundColor: c.brandTint }}
+            >
+              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.brand, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="family" size={22} color={c.onBrand} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text variant="callout" weight="600">
+                  {t('Plan a family budget')}
+                </Text>
+                <Text variant="footnote" color="secondary">
+                  {t('One shared monthly budget. You approve the big spends.')}
+                </Text>
+              </View>
+              <Icon name="chevronRight" size={18} color={c.secondary} />
+            </PressableScale>
+          ) : null}
+
+          {/* Recent Transactions */}
+          <View>
+            <SectionTitle title={t('Recent transactions')} action={t('View all')} onAction={() => router.push('/transactions')} />
+            <View style={{ marginTop: 4 }}>
+              {txs.isError ? <ErrorRow message={t('Couldn’t load transactions.')} onRetry={() => void txs.refetch()} /> : null}
+              {txs.isLoading ? [0, 1, 2, 3].map((i) => <SkeletonRow key={i} />) : null}
+              {txs.data && txs.data.items.length === 0 ? (
+                <View style={{ alignItems: 'center', gap: 8, paddingVertical: 28 }}>
+                  <Icon name="receipt" size={30} color={c.chevron} />
+                  <Text variant="callout" color="secondary" style={{ textAlign: 'center' }}>
+                    {t('No transactions yet. Tap the lime + to add your first expense.')}
+                  </Text>
+                </View>
+              ) : null}
+              {(txs.data?.items ?? []).slice(0, 8).map((tx, i, arr) => (
+                <Animated.View key={tx.id} entering={FadeInDown.delay(i * 50).duration(380).reduceMotion(ReduceMotion.System)}>
+                  <TxRow tx={tx} last={i === arr.length - 1} />
+                </Animated.View>
               ))}
             </View>
           </View>
         </View>
-      ) : null}
+      </Animated.ScrollView>
 
-      <View style={{ gap: 4 }}>
-        <SectionTitle title={t('Recent transactions')} action={t('See all')} onAction={() => router.push('/transactions')} />
-        {txs.isError ? <ErrorRow message={t('Couldn’t load transactions.')} onRetry={() => void txs.refetch()} /> : null}
-        {txs.data && txs.data.items.length === 0 ? (
-          <Text variant="callout" color="secondary" style={{ paddingVertical: 12 }}>
-            {t('Nothing yet. Tap Expense above to add your first one.')}
-          </Text>
-        ) : null}
-        <Stagger start={200} step={50}>
-          {(txs.data?.items ?? []).slice(0, 5).map((tx, i, list) => {
-            const income = tx.direction === 'in' && tx.category !== 'transfer';
-            return (
-              <SlateRow
-                key={tx.id}
-                icon={income ? 'plus' : categoryIcon[tx.category]}
-                title={tx.description}
-                subtitle={`${formatTime(tx.occurredAt)} · ${sourceLabel[tx.source]}${tx.familyId ? ` · ${t('Family')}` : ''}`}
-                last={i === list.length - 1}
-                right={
-                  <View style={{ alignItems: 'flex-end', gap: 2 }}>
-                    <Text
-                      variant="callout"
-                      weight="600"
-                      tabular
-                      color={income ? c.positive : tx.category === 'transfer' ? c.secondary : c.label}
-                    >
-                      {tx.direction === 'in' ? '+' : tx.category === 'transfer' ? '' : '−'}
-                      {formatAmount(tx.amount, cur)}
-                    </Text>
-                    {tx.original ? (
-                      <Text variant="footnote" color="secondary" tabular>
-                        {formatMoney(tx.original.amount, tx.original.currency)}
-                      </Text>
-                    ) : null}
-                  </View>
-                }
-              />
-            );
-          })}
-        </Stagger>
-      </View>
-    </SlatePage>
+      {/* Compact bar once the hero has scrolled away */}
+      <Animated.View
+        pointerEvents="box-none"
+        style={[{ position: 'absolute', left: 0, right: 0, top: 0, borderBottomLeftRadius: 24, borderBottomRightRadius: 24, overflow: 'hidden' }, compact]}
+      >
+        <HeroGradient style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+        <View style={{ paddingTop: insets.top + 6, paddingBottom: 12, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center' }}>
+          {avatar(40)}
+          <View style={{ flex: 1, alignItems: 'center' }}>
+            <Text variant="caption" color="rgba(255,255,255,0.6)">
+              {t('Balance')}
+            </Text>
+            <Text variant="headline" weight="700" tabular color="#FFFFFF" numberOfLines={1}>
+              {accounts.data ? money(total) : '…'}
+            </Text>
+          </View>
+          {headerIcons}
+        </View>
+      </Animated.View>
+    </View>
+  );
+}
+
+function ActionPill({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  const { c } = useTheme();
+  return (
+    <View style={{ flex: 1 }}>
+      <PressableScale
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        style={{ height: 52, borderRadius: 26, backgroundColor: c.fill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 10 }}
+      >
+        <Icon name={icon} size={18} color={c.label} />
+        <Text variant="callout" weight="600" numberOfLines={1} adjustsFontSizeToFit>
+          {label}
+        </Text>
+      </PressableScale>
+    </View>
   );
 }

@@ -1,18 +1,17 @@
 import { levelLimits, type PermissionLevel, type Scope } from '@femate/shared';
-import { BlurView } from 'expo-blur';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, View } from 'react-native';
+
+import { HeroShell } from '@/components/hero';
 
 import { Icon, type IconName } from '@/components/Icon';
-import { LogoMark } from '@/components/Logo';
 import { Button, haptic, IconTile, PressableScale, SectionLabel, Text } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { useCurrency } from '@/lib/currency';
 import { formatAmount } from '@/lib/format';
 import { queryClient, usePermissions } from '@/lib/queries';
-import { space, useTheme } from '@/theme';
+import { useTheme } from '@/theme';
 import { msg, useT } from '@/i18n';
 
 const SCOPES: { key: Scope; title: string; desc: string; icon: IconName }[] = [
@@ -32,7 +31,6 @@ export default function ConnectBank() {
   const { t } = useT();
   const cur = useCurrency();
   const { c, dark } = useTheme();
-  const insets = useSafeAreaInsets();
   const editing = useLocalSearchParams<{ mode?: string }>().mode === 'edit';
   const perms = usePermissions();
   const [scopes, setScopes] = useState<Scope[]>(['read_balance', 'read_transactions', 'transfer_own']);
@@ -67,47 +65,24 @@ export default function ConnectBank() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <ScrollView
-        contentContainerStyle={{
-          paddingTop: insets.top + 4,
-          paddingHorizontal: space.lg,
-          paddingBottom: insets.bottom + 120,
-          gap: space.xl,
-        }}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t("Back")}
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-          style={{ flexDirection: 'row', alignItems: 'center', height: 44, alignSelf: 'flex-start' }}
-        >
-          <Icon name="chevronLeft" size={22} color={c.accent} strokeWidth={2.4} />
-          <Text variant="body" color="accent" style={{ fontSize: 17 }}>
-            {t('Back')}
-          </Text>
-        </Pressable>
-
-        <View style={{ alignItems: 'center', gap: 14, paddingHorizontal: 12 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <LogoMark size={52} dark={dark} />
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: c.secondary }} />
-              <Icon name="lock" size={20} color={c.secondary} strokeWidth={2} />
-              <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: c.secondary }} />
-            </View>
-            <IconTile name="bank" bg={c.brand} fg={c.onBrand} size={56} iconSize={26} />
-          </View>
-          <Text variant="title" style={{ textAlign: 'center' }} accessibilityRole="header">
-            {editing ? t('Agent permissions') : t('Connect Sandbox Bank')}
-          </Text>
-          <Text variant="callout" color="secondary" style={{ textAlign: 'center' }}>
-            {editing
-              ? t('Limits can only go down from the system maximum. Changes apply to the next action.')
-              : t('Choose exactly what FeMate may see and do. You can change this or stop the agent at any time.')}
-          </Text>
-        </View>
-
+    <HeroShell
+      back={router.canGoBack() ? () => router.back() : undefined}
+      title={editing ? t('Agent permissions') : t('Connect Sandbox Bank')}
+      subtitle={
+        editing
+          ? t('Limits can only go down from the system maximum. Changes apply to the next action.')
+          : t('Choose exactly what FeMate may see and do. You can change this or stop the agent at any time.')
+      }
+      footer={
+        <Button
+          title={editing ? t('Save · {level} {name}', { level, name: name ? t(name) : '' }) : t('Allow access · {level} {name}', { level, name: name ? t(name) : '' })}
+          icon="shieldCheck"
+          onPress={allow}
+          loading={busy}
+          disabled={scopes.length === 0}
+        />
+      }
+    >
         <View>
           <SectionLabel>{t('Data access')}</SectionLabel>
           <View style={{ backgroundColor: c.card, borderRadius: 18, overflow: 'hidden' }}>
@@ -234,32 +209,6 @@ export default function ConnectBank() {
             {error}
           </Text>
         ) : null}
-      </ScrollView>
-
-      <BlurView
-        intensity={60}
-        tint={dark ? 'dark' : 'light'}
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          bottom: 0,
-          paddingTop: 14,
-          paddingHorizontal: 16,
-          paddingBottom: insets.bottom + 14,
-          borderTopWidth: 0.5,
-          borderTopColor: c.materialEdge,
-          backgroundColor: c.material,
-        }}
-      >
-        <Button
-          title={editing ? t('Save · {level} {name}', { level, name: name ? t(name) : '' }) : t('Allow access · {level} {name}', { level, name: name ? t(name) : '' })}
-          icon="shieldCheck"
-          onPress={allow}
-          loading={busy}
-          disabled={scopes.length === 0}
-        />
-      </BlurView>
-    </View>
+    </HeroShell>
   );
 }

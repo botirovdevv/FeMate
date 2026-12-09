@@ -1,5 +1,5 @@
 import { focusManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AgentAction, CreateTransactionBody, UpdateCardBody, UpdateMeBody, UpdatePermissionsBody } from '@femate/shared';
+import type { AgentAction, Category, CreateTransactionBody, UpdateCardBody, UpdateMeBody, UpdatePermissionsBody } from '@femate/shared';
 import { AppState, Platform } from 'react-native';
 
 import { api } from './api';
@@ -74,6 +74,19 @@ function useInvalidateMoney() {
 export function useCreateTransaction() {
   const invalidate = useInvalidateMoney();
   return useMutation({ mutationFn: (b: CreateTransactionBody) => api.createTransaction(b), onSettled: invalidate });
+}
+
+export function useUpdateTransaction() {
+  const invalidate = useInvalidateMoney();
+  return useMutation({
+    mutationFn: ({ id, ...b }: { id: string; description?: string; category?: Category }) => api.updateTransaction(id, b),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteTransaction() {
+  const invalidate = useInvalidateMoney();
+  return useMutation({ mutationFn: (id: string) => api.deleteTransaction(id), onSuccess: invalidate });
 }
 
 export function useDeposit() {

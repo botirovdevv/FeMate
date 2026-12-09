@@ -6,7 +6,7 @@ import { useKeyboardHeight } from '@/lib/useKeyboardHeight';
 import { space, useTheme } from '@/theme';
 import { TAB_BAR_SPACE } from './PillTabBar';
 import { MotionScope, Stagger } from './motion';
-import { HeroHeader } from './slate';
+import { HeroHeader, Sheet } from './slate';
 import { Text } from './ui';
 
 // Room under tab screens for the floating pill tab bar.
@@ -51,7 +51,7 @@ export function Screen({
   const kb = useKeyboardHeight();
   return (
     <MotionScope replayOnFocus={tabs}>
-      <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <View style={{ flex: 1, backgroundColor: title ? c.heroFrom : c.bg }}>
         <ScrollView
           {...scrollProps}
           contentInsetAdjustmentBehavior="never"
@@ -59,9 +59,11 @@ export function Screen({
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
           showsVerticalScrollIndicator={false}
           refreshControl={
-            onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={c.secondary} /> : undefined
+            onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={title ? '#FFFFFF' : c.secondary} /> : undefined
           }
           contentContainerStyle={{
+            flexGrow: 1,
+            backgroundColor: c.bg,
             paddingTop: title ? 0 : insets.top + space.md,
             // While typing, the keyboard covers the tab bar, so room for the keyboard replaces it.
             paddingBottom: (kb > 0 ? kb : tabs ? insets.bottom + TAB_BAR_HEIGHT : insets.bottom) + space.xxl + bottomInset,
@@ -83,10 +85,17 @@ export function Screen({
               ) : null}
             </HeroHeader>
           ) : null}
-          <View style={{ paddingHorizontal: space.xl, paddingTop: title ? space.xxl : 0, gap: space.xl }}>
-            {header}
-            <Stagger start={120}>{children}</Stagger>
-          </View>
+          {title ? (
+            <Sheet style={{ gap: space.xl }}>
+              {header}
+              <Stagger start={120}>{children}</Stagger>
+            </Sheet>
+          ) : (
+            <View style={{ paddingHorizontal: space.xl, gap: space.xl }}>
+              {header}
+              <Stagger start={120}>{children}</Stagger>
+            </View>
+          )}
         </ScrollView>
       </View>
     </MotionScope>

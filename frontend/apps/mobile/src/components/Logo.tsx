@@ -145,7 +145,7 @@ export function LogoMark({
   );
 }
 
-// "FeMate" in Manrope ExtraBold (loaded in the root layout). Light: all black. Dark: "Fe" lime,
+// "FeMate" in Manrope ExtraBold, the brand face (loaded in the root layout; the app text is Inter). Light: all black. Dark: "Fe" lime,
 // "Mate" white. On a lime surface (`onBrand`): all black.
 export function Wordmark({ size = 28, dark = false, onBrand = false }: { size?: number; dark?: boolean; onBrand?: boolean }) {
   const fe = onBrand ? BRAND.ink : dark ? BRAND.lime : BRAND.ink;

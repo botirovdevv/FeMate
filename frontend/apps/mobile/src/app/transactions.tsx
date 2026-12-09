@@ -3,9 +3,10 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 
 import { Screen } from '@/components/Screen';
-import { SectionTitle, SlateRow } from '@/components/slate';
+import { SectionTitle } from '@/components/slate';
+import { TxRow } from '@/components/TxRow';
 import { Chip, ErrorRow, Text } from '@/components/ui';
-import { categoryIcon, sourceLabel } from '@/lib/categories';
+import { categoryIcon } from '@/lib/categories';
 import { useCurrency } from '@/lib/currency';
 import { categoryLabel, formatAmount, formatMoney } from '@/lib/format';
 import { useAllTransactions } from '@/lib/queries';
@@ -20,11 +21,6 @@ function dayTitle(d: Date, lang: Lang, now = new Date()) {
   if (d.toDateString() === y.toDateString()) return t('Yesterday', undefined, lang);
   return longDay(d, lang);
 }
-
-const hm = (iso: string) => {
-  const d = new Date(iso);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-};
 
 export default function Transactions() {
   const { t: tr, lang } = useT();
@@ -100,41 +96,14 @@ export default function Transactions() {
               </Text>
             ) : null}
           </View>
-          {g.items.map((t, i) => {
-            const income = t.direction === 'in' && t.category !== 'transfer';
-            return (
-              <SlateRow
-                key={t.id}
-                icon={income ? 'plus' : categoryIcon[t.category]}
-                title={t.description}
-                subtitle={`${categoryLabel[t.category]} · ${hm(t.occurredAt)} · ${sourceLabel[t.source]}${t.familyId ? ` · ${tr('Family')}` : ''}`}
-                last={i === g.items.length - 1}
-                right={
-                  <View style={{ alignItems: 'flex-end', gap: 2 }}>
-                    <Text
-                      variant="callout"
-                      weight="600"
-                      tabular
-                      color={income ? c.positive : t.category === 'transfer' ? c.secondary : c.label}
-                    >
-                      {t.direction === 'in' ? '+' : t.category === 'transfer' ? '' : '−'}
-                      {formatAmount(t.amount, cur)}
-                    </Text>
-                    {t.original ? (
-                      <Text variant="footnote" color="secondary" tabular>
-                        {formatMoney(t.original.amount, t.original.currency)}
-                      </Text>
-                    ) : null}
-                  </View>
-                }
-              />
-            );
-          })}
+          {g.items.map((tx, i) => (
+            <TxRow key={tx.id} tx={tx} last={i === g.items.length - 1} />
+          ))}
         </View>
       ))}
       {txs.data?.nextCursor ? (
         <Text variant="footnote" color="secondary" style={{ textAlign: 'center' }}>
-          Showing your latest {txs.data.items.length}. Older ones are in Reports.
+          {tr('Showing your latest {n}. Older ones are in Insights.', { n: txs.data.items.length })}
         </Text>
       ) : null}
     </Screen>

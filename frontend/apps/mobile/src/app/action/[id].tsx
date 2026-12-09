@@ -4,7 +4,8 @@ import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
-import { BrandMark, PillButton, StatRows } from '@/components/slate';
+import { PillButton, StatRows } from '@/components/slate';
+import { toast } from '@/components/Toast';
 import { haptic, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
 import { useCurrency } from '@/lib/currency';
@@ -73,6 +74,7 @@ export default function ActionSheet() {
     try {
       await approve.mutateAsync(a.id);
       haptic('success');
+      toast({ title: t('Approved'), subtitle: t('The agent did it. It’s in the audit log.') });
     } catch (e) {
       haptic('warning');
       setError(errorMessage(e));
@@ -151,7 +153,6 @@ export default function ActionSheet() {
       contentContainerStyle={{ padding: 24, paddingTop: 28, paddingBottom: insets.bottom + 24, gap: 20 }}
     >
       <View style={{ gap: 6 }}>
-        <BrandMark />
         <Text variant="title" accessibilityRole="header">
           {isTransfer ? t('Confirm transfer') : t('Confirm budget')}
         </Text>

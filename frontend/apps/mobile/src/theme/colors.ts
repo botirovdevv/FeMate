@@ -45,7 +45,29 @@ export interface Palette {
   onBrand: string;
   brandTint: string;
   brandInk: string;
+  /** Hero gradient, top to bottom, with a soft lime glow at its foot (the reference's violet hero, in our brand). */
+  heroFrom: string;
+  heroTo: string;
+  heroGlow: string;
+  /** Translucent fill and edge for round buttons and pills sitting on the hero. */
+  glass: string;
+  glassEdge: string;
+  /** Keys of the in-app number pad. */
+  keypad: string;
 }
+
+/** One color per spending category (donut, legend dots, bars), as in the reference's budget screens. */
+export const categoryColor = {
+  food: '#E8833A',
+  shopping: '#D9468A',
+  transport: '#1FA2A6',
+  utilities: '#6B6E80',
+  health: '#E05A5A',
+  entertainment: '#7B5CE6',
+  education: '#3E7BE0',
+  transfer: '#2EA45F',
+  other: '#A3A3AA',
+} as const;
 
 export const light: Palette = {
   bg: '#FFFFFF',
@@ -75,7 +97,7 @@ export const light: Palette = {
   onStrong: '#FFFFFF',
   tabActive: '#000000',
   tabInactive: '#8A8A8E',
-  material: 'rgba(255,255,255,0.86)',
+  material: 'rgba(255,255,255,0.94)',
   materialEdge: 'rgba(0,0,0,0.08)',
   categoryShades: ['#0A0A0A', '#4A4A4C', '#8E8E93', '#C7C7CC'],
   positive: '#1E9E5A',
@@ -85,6 +107,12 @@ export const light: Palette = {
   onBrand: '#000000',
   brandTint: '#F2FCCF',
   brandInk: '#4A5E00',
+  heroFrom: '#000000',
+  heroTo: '#141A04',
+  heroGlow: 'rgba(198,244,50,0.13)',
+  glass: 'rgba(255,255,255,0.12)',
+  glassEdge: 'rgba(255,255,255,0.16)',
+  keypad: '#F1F0EE',
 };
 
 // Dark: the page is black, surfaces lift to dark greys, and black-on-white controls flip to white-on-black.
@@ -116,7 +144,7 @@ export const dark: Palette = {
   onStrong: '#000000',
   tabActive: '#FFFFFF',
   tabInactive: '#8E8E93',
-  material: 'rgba(20,20,22,0.86)',
+  material: 'rgba(20,20,22,0.94)',
   materialEdge: 'rgba(255,255,255,0.10)',
   categoryShades: ['#F4F4F5', '#B5B5BA', '#7A7A80', '#4A4A4E'],
   positive: '#34C77B',
@@ -126,4 +154,10 @@ export const dark: Palette = {
   onBrand: '#000000',
   brandTint: '#262F0B',
   brandInk: '#C6F432',
+  heroFrom: '#000000',
+  heroTo: '#11160A',
+  heroGlow: 'rgba(198,244,50,0.10)',
+  glass: 'rgba(255,255,255,0.10)',
+  glassEdge: 'rgba(255,255,255,0.14)',
+  keypad: '#1E1E20',
 };

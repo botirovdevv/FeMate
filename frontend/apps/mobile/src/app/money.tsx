@@ -5,6 +5,7 @@ import { ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/Icon';
+import { toast } from '@/components/Toast';
 import { Button, Chip, font, haptic, PressableScale, Segmented, Text } from '@/components/ui';
 import { errorMessage, usingMock } from '@/lib/api';
 import { useCurrency } from '@/lib/currency';
@@ -13,7 +14,6 @@ import { useKeyboardHeight } from '@/lib/useKeyboardHeight';
 import { useAccounts, useCard, useDeposit, useSetBalance, useTransfer } from '@/lib/queries';
 import { space, useTheme } from '@/theme';
 import { useT } from '@/i18n';
-import { BrandMark } from '@/components/slate';
 
 type Mode = 'add' | 'move' | 'set';
 type AccountType = Account['type'];
@@ -142,6 +142,15 @@ export default function MoneySheet() {
       else if (mode === 'move') await transfer.mutateAsync({ from, to: moveTo, amount });
       else await setBalance.mutateAsync({ account: target, balance: amount });
       haptic('success');
+      toast({
+        title:
+          mode === 'add'
+            ? t('Added {amount}', { amount: formatMoney(amount, cur) })
+            : mode === 'move'
+              ? t('Moved {amount}', { amount: formatMoney(amount, cur) })
+              : t('Balance updated'),
+        subtitle: t('Your balances are up to date.'),
+      });
       // Opened from a link, there's nothing to go back to.
       if (router.canGoBack()) router.back();
       else router.replace('/(tabs)');
@@ -196,7 +205,6 @@ export default function MoneySheet() {
       style={{ backgroundColor: c.sheet }}
       contentContainerStyle={{ paddingTop: space.xxl + 4, paddingHorizontal: space.xxl, paddingBottom: insets.bottom + 24 + kb, gap: space.xl }}
     >
-      <BrandMark />
         <Text variant="title" accessibilityRole="header">
         {title}
       </Text>

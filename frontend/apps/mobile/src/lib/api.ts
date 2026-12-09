@@ -14,6 +14,7 @@ import type {
   CreateTransactionBody,
   DailyInsight,
   DailySummary,
+  Category,
   CreateFamilyBody,
   DepositBody,
   FamilyCardRequestBody,
@@ -181,6 +182,10 @@ export const api = {
     usingMock
       ? mockApi.createTransaction(b)
       : http<Transaction | PendingFamilySpend>('POST', '/transactions', b, 'text' in b ? AI_TIMEOUT_MS : TIMEOUT_MS),
+  updateTransaction: (id: string, b: { description?: string; category?: Category }) =>
+    usingMock ? mockApi.updateTransaction(id, b) : http<Transaction>('PATCH', `/transactions/${encodeURIComponent(id)}`, b),
+  deleteTransaction: (id: string) =>
+    usingMock ? mockApi.deleteTransaction(id) : http<{ ok: true }>('DELETE', `/transactions/${encodeURIComponent(id)}`),
   dailySummary: () => (usingMock ? mockApi.dailySummary() : http<DailySummary>('GET', '/summary/daily')),
   insight: () => (usingMock ? mockApi.insight() : http<DailyInsight>('GET', '/summary/insight')),
   periodSummary: (from: Date, to: Date) =>

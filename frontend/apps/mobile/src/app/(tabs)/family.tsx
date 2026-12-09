@@ -12,7 +12,6 @@ import {
   SectionTitle,
   SlateLoading,
   SlatePage,
-  SlateProgress,
   SlateRow,
   StatRows,
   useSlate,
@@ -20,7 +19,7 @@ import {
 import { haptic, PressableScale, Text } from '@/components/ui';
 import { categoryIcon } from '@/lib/categories';
 import { errorMessage } from '@/lib/api';
-import { formatMoney, formatTime } from '@/lib/format';
+import { formatAmount, formatMoney, formatTime } from '@/lib/format';
 import {
   useApproveFamilyRequest,
   useDeleteFamily,
@@ -29,7 +28,9 @@ import {
   useRejectFamilyRequest,
   useRemoveFamilyMember,
 } from '@/lib/queries';
-import { msg, t as tGlobal, useT } from '@/i18n';
+import { currentLang, msg, t as tGlobal, useT } from '@/i18n';
+import { Ring } from '@/components/Ring';
+import { useTheme } from '@/theme';
 import { CountUp } from '@/components/motion';
 
 // Long form for the row subtitle, short for the right-hand status.
@@ -70,11 +71,11 @@ export default function FamilyScreen() {
   const s = useSlate();
 
   if (family.isPending) {
-    return <SlatePage hero={<HeroHeader title={t('Family')} back />}>{<SlateLoading />}</SlatePage>;
+    return <SlatePage tabs hero={<HeroHeader title={t('Family')} />}>{<SlateLoading />}</SlatePage>;
   }
   if (family.isError) {
     return (
-      <SlatePage hero={<HeroHeader title={t('Family')} back />} refreshing={family.isRefetching} onRefresh={() => void family.refetch()}>
+      <SlatePage tabs hero={<HeroHeader title={t('Family')} />} refreshing={family.isRefetching} onRefresh={() => void family.refetch()}>
         <Notice text={errorMessage(family.error)} />
         <PillButton title={t('Try again')} variant="secondary" onPress={() => void family.refetch()} />
       </SlatePage>
@@ -82,7 +83,7 @@ export default function FamilyScreen() {
   }
   if (!family.data) return <NoFamily />;
   return (
-    <SlatePage hero={<FamilyHero o={family.data} />} refreshing={family.isRefetching} onRefresh={() => void family.refetch()}>
+    <SlatePage tabs hero={<FamilyHero o={family.data} />} refreshing={family.isRefetching} onRefresh={() => void family.refetch()}>
       {family.data.role === 'manager' ? <ManagerView o={family.data} /> : <MemberView o={family.data} />}
       <Text style={{ fontSize: 12, lineHeight: 17, color: s.muted, textAlign: 'center' }}>
         {t('Only spends marked “From family budget” count here. Everyone’s personal budget stays their own.')}
@@ -96,8 +97,9 @@ function NoFamily() {
   const s = useSlate();
   return (
     <SlatePage
+      tabs
       hero={
-        <HeroHeader title={t('Family')} back>
+        <HeroHeader title={t('Family')}>
           <View style={{ gap: 6 }}>
             <Text style={{ fontSize: 15, color: s.heroMuted }}>{t('One budget for the whole family')}</Text>
             <Text style={{ fontSize: 26, lineHeight: 32, fontWeight: '600', color: s.heroText, letterSpacing: -0.4 }}>
@@ -137,42 +139,57 @@ function NoFamily() {
 function FamilyHero({ o }: { o: FamilyOverview }) {
   const { t, tn } = useT();
   const s = useSlate();
+  const { c } = useTheme();
   const cur = o.family.currency;
   const used = o.budget.limit > 0 ? o.budget.spent / o.budget.limit : 1;
   const out = o.budget.remaining <= 0;
+  const month = new Date().toLocaleDateString(currentLang() === 'en' ? 'en-GB' : currentLang(), { month: 'long', year: 'numeric' });
+  const stats = [
+    { label: t('Budget'), value: formatAmount(o.budget.limit, cur) },
+    { label: t('Spent'), value: formatAmount(o.budget.spent, cur) },
+    { label: t('Resets in'), value: tn('{n} day|{n} days', daysLeftInMonth()) },
+  ];
   return (
     <HeroHeader
       title={o.family.name}
-      back
       right={
         o.role === 'manager' ? (
           <HeroButton icon="plus" label={t('Invite a family member')} onPress={() => router.push('/family/invite')} />
         ) : undefined
       }
     >
-      <View style={{ gap: 4 }}>
-        <Text style={{ fontSize: 14, color: s.heroMuted }}>{out ? t('Family budget used up') : t('Left this month')}</Text>
-        <CountUp
-          style={{ fontSize: 44, lineHeight: 52, fontWeight: '600', color: s.heroText, letterSpacing: -1, fontVariant: ['tabular-nums'] }}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          value={o.budget.remaining}
-          format={(n) => formatMoney(n, cur)}
-        />
-      </View>
-      <View style={{ gap: 10 }}>
-        <SlateProgress value={used} onHero />
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
-          <Text style={{ fontSize: 13, color: s.heroMuted, fontVariant: ['tabular-nums'] }}>
-            {formatMoney(o.budget.spent, cur)} of {formatMoney(o.budget.limit, cur)}
-          </Text>
-          <Text style={{ fontSize: 13, color: s.heroMuted }}>resets in {daysLeftInMonth()} days</Text>
+      <View style={{ alignItems: 'center', gap: 14 }}>
+        <Text style={{ fontSize: 13, color: s.heroMuted, textTransform: 'capitalize' }}>{month}</Text>
+        <Ring value={1 - Math.min(1, used)} color={out ? c.danger : c.brand} track={s.heroTrack} size={200} stroke={14}>
+          <View style={{ alignItems: 'center', gap: 2, width: 150 }}>
+            <Text style={{ fontSize: 13, color: s.heroMuted }}>{out ? t('Family budget used up') : t('Left this month')}</Text>
+            <CountUp
+              style={{ fontSize: 30, lineHeight: 36, fontWeight: '700', color: s.heroText, letterSpacing: -1, fontVariant: ['tabular-nums'] }}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              value={Math.max(0, o.budget.remaining)}
+              format={(n) => formatAmount(n, cur)}
+            />
+            <Text style={{ fontSize: 12, color: s.heroMuted }} numberOfLines={1}>
+              {t('{pct}% used', { pct: Math.round(used * 100) })} · {cur}
+            </Text>
+          </View>
+        </Ring>
+        <View style={{ flexDirection: 'row', alignSelf: 'stretch', marginTop: 4 }}>
+          {stats.map((x, i) => (
+            <View key={x.label} style={{ flex: 1, alignItems: 'center', gap: 2, borderLeftWidth: i ? 1 : 0, borderLeftColor: s.heroTrack }}>
+              <Text style={{ fontSize: 12, color: s.heroMuted }}>{x.label}</Text>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: s.heroText, fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>
+                {x.value}
+              </Text>
+            </View>
+          ))}
         </View>
+        <Text style={{ fontSize: 12, color: s.heroMuted }}>
+          {o.role === 'manager' ? t('You manage this family') : t('Managed by {name}', { name: o.family.managerName })} ·{' '}
+          {tn('{n} person|{n} people', o.memberCount)}
+        </Text>
       </View>
-      <Text style={{ fontSize: 13, color: s.heroMuted }}>
-        {o.role === 'manager' ? t('You manage this family') : t('Managed by {name}', { name: o.family.managerName })} ·{' '}
-        {tn('{n} person|{n} people', o.memberCount)}
-      </Text>
     </HeroHeader>
   );
 }
@@ -280,7 +297,7 @@ function ManagerView({ o }: { o: FamilyOverview }) {
   };
 
   return (
-    <>
+    <View style={{ gap: 28 }}>
       <View style={{ flexDirection: 'row' }}>
         <CircleAction icon="key" label={t('Invite')} onPress={() => router.push('/family/invite')} />
         <CircleAction
@@ -388,7 +405,7 @@ function ManagerView({ o }: { o: FamilyOverview }) {
           )
         }
       />
-    </>
+    </View>
   );
 }
 
@@ -399,7 +416,7 @@ function MemberView({ o }: { o: FamilyOverview }) {
   const [error, setError] = useState<string | null>(null);
   const mine = o.requests;
   return (
-    <>
+    <View style={{ gap: 28 }}>
       <View style={{ flexDirection: 'row' }}>
         <CircleAction icon="plus" label={t('Add spend')} onPress={() => router.push('/(tabs)/add')} />
         <CircleAction icon="hand" label={t('Ask')} onPress={() => router.push('/family/request')} />
@@ -459,6 +476,6 @@ function MemberView({ o }: { o: FamilyOverview }) {
           />
         )}
       </View>
-    </>
+    </View>
   );
 }

@@ -1,7 +1,9 @@
-import { Manrope_400Regular } from '@expo-google-fonts/manrope/400Regular';
-import { Manrope_500Medium } from '@expo-google-fonts/manrope/500Medium';
-import { Manrope_600SemiBold } from '@expo-google-fonts/manrope/600SemiBold';
-import { Manrope_700Bold } from '@expo-google-fonts/manrope/700Bold';
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
+import { Inter_800ExtraBold } from '@expo-google-fonts/inter/800ExtraBold';
+// The wordmark keeps its own brand face.
 import { Manrope_800ExtraBold } from '@expo-google-fonts/manrope/800ExtraBold';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
@@ -9,6 +11,7 @@ import { router, Stack, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
@@ -16,6 +19,7 @@ import { useSlate } from '@/components/slate';
 import { Button, Text } from '@/components/ui';
 
 import { queryClient } from '@/lib/queries';
+import { ToastHost } from '@/components/Toast';
 import { useSession } from '@/store/session';
 import { useTheme } from '@/theme';
 import { useT } from '@/i18n';
@@ -33,7 +37,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
       <Text variant="footnote" color="secondary" style={{ textAlign: 'center' }} selectable>
         {error.message}
       </Text>
-      <Button title={t("Try again")} icon="refresh" size="medium" onPress={retry} />
+      <Button title={t('Try again')} icon="refresh" size="medium" onPress={retry} />
     </View>
   );
 }
@@ -43,10 +47,11 @@ export default function RootLayout() {
   const { c, dark } = useTheme();
   const slate = useSlate();
   const [fontsLoaded, fontError] = useFonts({
-    Manrope_400Regular,
-    Manrope_500Medium,
-    Manrope_600SemiBold,
-    Manrope_700Bold,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    Inter_800ExtraBold,
     Manrope_800ExtraBold,
   });
 
@@ -67,56 +72,69 @@ export default function RootLayout() {
   if (!fontsLoaded && !fontError) return <View style={{ flex: 1, backgroundColor: '#000000' }} />;
 
   return (
-    <SafeAreaProvider>
-      <QueryClientProvider client={queryClient}>
-        <StatusBar style={dark ? 'light' : 'dark'} />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
-          <Stack.Screen name="index" />
-          <Stack.Screen name="(auth)" />
-          <Stack.Screen name="appearance" />
-          <Stack.Screen name="onboarding" />
-          <Stack.Screen name="connect-bank" />
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="settings" />
-          <Stack.Screen name="transactions" />
-          <Stack.Screen name="card" />
-          <Stack.Screen name="balances" />
-          <Stack.Screen
-            name="money"
-            options={{
-              presentation: 'formSheet',
-              sheetAllowedDetents: [0.92],
-              sheetGrabberVisible: true,
-              sheetCornerRadius: 28,
-              contentStyle: { backgroundColor: c.sheet },
-            }}
-          />
-          <Stack.Screen
-            name="action/[id]"
-            options={{
-              presentation: 'formSheet',
-              sheetAllowedDetents: [0.86],
-              sheetGrabberVisible: true,
-              sheetCornerRadius: 28,
-              contentStyle: { backgroundColor: c.sheet },
-            }}
-          />
-          <Stack.Screen name="family/index" options={{ contentStyle: { backgroundColor: slate.bg } }} />
-          {(['family/create', 'family/join', 'family/budget', 'family/invite', 'family/request'] as const).map((name) => (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <QueryClientProvider client={queryClient}>
+          <StatusBar style={dark ? 'light' : 'dark'} />
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
+            <Stack.Screen name="index" options={{ animation: 'fade' }} />
+            <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
+            <Stack.Screen name="(auth)" options={{ animation: 'fade' }} />
+            <Stack.Screen name="appearance" />
+            <Stack.Screen name="onboarding" />
+            <Stack.Screen name="connect-bank" />
+            <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+            <Stack.Screen name="settings" />
+            <Stack.Screen name="transactions" />
+            <Stack.Screen name="card" />
+            <Stack.Screen name="balances" />
             <Stack.Screen
-              key={name}
-              name={name}
+              name="money"
               options={{
                 presentation: 'formSheet',
-                sheetAllowedDetents: name === 'family/invite' || name === 'family/join' ? [0.7] : [0.92],
+                sheetAllowedDetents: [0.92],
                 sheetGrabberVisible: true,
                 sheetCornerRadius: 28,
-                contentStyle: { backgroundColor: slate.bg },
+                contentStyle: { backgroundColor: c.sheet },
               }}
             />
-          ))}
-        </Stack>
-      </QueryClientProvider>
-    </SafeAreaProvider>
+            <Stack.Screen
+              name="transaction/[id]"
+              options={{
+                presentation: 'formSheet',
+                sheetAllowedDetents: [0.8],
+                sheetGrabberVisible: true,
+                sheetCornerRadius: 28,
+                contentStyle: { backgroundColor: c.sheet },
+              }}
+            />
+            <Stack.Screen
+              name="action/[id]"
+              options={{
+                presentation: 'formSheet',
+                sheetAllowedDetents: [0.86],
+                sheetGrabberVisible: true,
+                sheetCornerRadius: 28,
+                contentStyle: { backgroundColor: c.sheet },
+              }}
+            />
+            {(['family/create', 'family/join', 'family/budget', 'family/invite', 'family/request'] as const).map((name) => (
+              <Stack.Screen
+                key={name}
+                name={name}
+                options={{
+                  presentation: 'formSheet',
+                  sheetAllowedDetents: name === 'family/invite' || name === 'family/join' ? [0.7] : [0.92],
+                  sheetGrabberVisible: true,
+                  sheetCornerRadius: 28,
+                  contentStyle: { backgroundColor: slate.bg },
+                }}
+              />
+            ))}
+          </Stack>
+          <ToastHost />
+        </QueryClientProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

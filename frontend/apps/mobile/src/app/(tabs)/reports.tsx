@@ -22,7 +22,9 @@ import {
   type Period,
 } from '@/lib/period';
 import { useDailySummary, usePeriodSummary, useSimulate } from '@/lib/queries';
+import { Donut } from '@/components/Ring';
 import { useTheme } from '@/theme';
+import { categoryColor } from '@/theme/colors';
 import { useT } from '@/i18n';
 import { CountUp } from '@/components/motion';
 
@@ -133,6 +135,8 @@ export default function Reports() {
   const settled = asked.taxi === taxi && asked.alt === alt && asked.days === days;
   const monthly = settled && sim.data ? sim.data.monthlySaving : Math.max(0, inCur(taxi) - inCur(alt)) * days;
   const yearly = settled && sim.data ? sim.data.yearlySaving : monthly * 12;
+  const split = (summary.data?.byCategory ?? []).filter((x) => x.category !== 'transfer' && x.amount > 0).sort((a, b) => b.amount - a.amount);
+  const splitTotal = split.reduce((n, x) => n + x.amount, 0);
   const top = categoryDeltas(summary.data?.byCategory.slice(0, 4) ?? [], prevSummary.data?.byCategory ?? []);
   const vs =
     offset === 0
@@ -146,7 +150,7 @@ export default function Reports() {
   return (
     <Screen
       tabs
-      title={t('Reports')}
+      title={t('Insights')}
       refreshing={summary.isRefetching}
       onRefresh={() => void summary.refetch()}
       hero={
@@ -203,6 +207,58 @@ export default function Reports() {
           <View style={{ width: 40 }} />
         )}
       </View>
+
+      {split.length ? (
+        <View style={{ gap: 18 }}>
+          <View style={{ alignItems: 'center' }}>
+            <Donut parts={split.map((x) => ({ value: x.amount, color: categoryColor[x.category] }))} track={c.fill} size={208} stroke={24}>
+              <View style={{ alignItems: 'center', width: 140 }}>
+                <Text variant="footnote" color="secondary">
+                  {t('Total spent')}
+                </Text>
+                <CountUp
+                  variant="title"
+                  tabular
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={{ fontSize: 28, lineHeight: 34, letterSpacing: -0.8 }}
+                  value={splitTotal}
+                  format={(n) => formatAmount(n, cur)}
+                />
+                <Text variant="caption" color="secondary">
+                  {cur}
+                </Text>
+              </View>
+            </Donut>
+          </View>
+          <View>
+            {split.map((x, i) => (
+              <View
+                key={x.category}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                  paddingVertical: 11,
+                  borderBottomWidth: i === split.length - 1 ? 0 : 1,
+                  borderBottomColor: c.separator,
+                }}
+              >
+                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: categoryColor[x.category] }} />
+                <Text variant="callout" style={{ flex: 1 }}>
+                  {categoryLabel[x.category]}
+                </Text>
+                <Text variant="callout" weight="600" tabular>
+                  {formatAmount(x.amount, cur)}
+                </Text>
+                <Text variant="footnote" color="secondary" tabular style={{ width: 40, textAlign: 'right' }}>
+                  {Math.round((x.amount / Math.max(1, splitTotal)) * 100)}%
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
 
       <Card style={{ gap: 16 }}>
         <View style={{ gap: 2 }}>
@@ -381,7 +437,7 @@ export default function Reports() {
 
       {summary.isError ? <ErrorRow message={t('Couldn’t load your spending.')} onRetry={() => void summary.refetch()} /> : null}
 
-      {top.length ? (
+      {compare && top.length ? (
         <Card style={{ gap: 12 }}>
           <Text variant="title2">{t('Top categories')}</Text>
           {compare ? (

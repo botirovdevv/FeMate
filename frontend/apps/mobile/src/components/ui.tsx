@@ -170,7 +170,7 @@ export function Button({
 }: {
   title: string;
   onPress?: () => void;
-  variant?: 'primary' | 'secondary' | 'tinted' | 'danger' | 'strong' | 'plain';
+  variant?: 'primary' | 'secondary' | 'tinted' | 'danger' | 'strong' | 'plain' | 'white' | 'outline';
   icon?: IconName;
   iconRight?: IconName;
   loading?: boolean;
@@ -179,13 +179,17 @@ export function Button({
   size?: 'large' | 'medium' | 'small';
 }) {
   const { c } = useTheme();
+  // Primary is the lime brand pill (the reference's violet); disabled turns a pale tint of it instead of fading.
+  const off = !!disabled && !loading;
   const colors = {
-    primary: [c.accent, c.onAccent],
+    primary: off ? [c.brandTint, c.secondary] : [c.brand, c.onBrand],
     secondary: [c.fill, c.label],
     tinted: [c.accentTint, c.accentInk],
     danger: [c.danger, '#FFFFFF'],
     strong: [c.strong, c.onStrong],
     plain: ['transparent', c.label],
+    white: ['#FFFFFF', '#000000'],
+    outline: ['transparent', c.label],
   }[variant];
   const height = { large: 54, medium: 44, small: 36 }[size];
   const fontSize = { large: 16, medium: 15, small: 14 }[size];
@@ -196,7 +200,7 @@ export function Button({
       disabled={disabled || loading}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
-      style={[{ opacity: disabled ? 0.4 : 1 }, outer]}
+      style={[{ opacity: off && variant !== 'primary' ? 0.4 : 1 }, outer]}
     >
       <MorphSurface
         loading={loading}
@@ -207,6 +211,8 @@ export function Button({
             paddingHorizontal: { large: 20, medium: 16, small: 12 }[size],
             borderRadius: height / 2,
             backgroundColor: colors[0],
+            borderWidth: variant === 'outline' ? 1 : 0,
+            borderColor: c.separator,
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',

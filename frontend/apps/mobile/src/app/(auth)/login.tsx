@@ -1,10 +1,9 @@
 import { Link, router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, View, type TextInput } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AuthField } from '@/components/AuthField';
-import { AuthHero, Divider } from '@/components/AuthHero';
+import { AuthField, EMAIL_RE } from '@/components/AuthField';
+import { AuthShell, Divider } from '@/components/AuthHero';
 import { KeyboardScreen, useKeyboardHeight } from '@/components/KeyboardScreen';
 import { Button, haptic, Text } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
@@ -12,13 +11,12 @@ import { useSession } from '@/store/session';
 import { useTheme } from '@/theme';
 import { useT } from '@/i18n';
 import { useCurtain } from '@/components/Curtain';
-import { FadeIn, Stagger } from '@/components/motion';
+import { Stagger } from '@/components/motion';
 
 export default function Login() {
   const { run: closeCurtain, curtain } = useCurtain();
   const { t } = useT();
   const { c } = useTheme();
-  const insets = useSafeAreaInsets();
   const signIn = useSession((s) => s.signIn);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -51,27 +49,25 @@ export default function Login() {
 
   return (
     <View style={{ flex: 1 }}>
-      <KeyboardScreen style={{ backgroundColor: c.bg }} bounces={false}>
-        <AuthHero
-          compact={typing}
-          subtitle={t('Welcome back! Sign in to continue. Your AI money co-pilot moves money only when you say so.')}
-        />
-
-        <FadeIn
-          from={80}
-          duration={640}
-          style={{ flex: 1, paddingHorizontal: 28, paddingTop: typing ? 20 : 12, paddingBottom: insets.bottom + 20, gap: 18 }}
-        >
-          <Stagger start={160} step={50}>
-            <Text variant="title" accessibilityRole="header">
-              {t('Sign in')}
-            </Text>
+      <KeyboardScreen style={{ backgroundColor: c.heroFrom }} bounces={false}>
+        <AuthShell compact={typing} onBack={() => (router.canGoBack() ? router.back() : router.replace('/welcome'))}>
+          <Stagger start={200} step={50}>
+            <View style={{ gap: 6 }}>
+              <Text variant="title" accessibilityRole="header">
+                {t('Welcome back')}
+              </Text>
+              <Text variant="callout" color="secondary">
+                {t('Sign in to pick up where your money left off.')}
+              </Text>
+            </View>
 
             <AuthField
               label={t('Email')}
+              icon="mail"
+              valid={EMAIL_RE.test(email.trim())}
               value={email}
               onChangeText={setEmail}
-              placeholder={t('Enter your email')}
+              placeholder={t('Email address')}
               autoCapitalize="none"
               autoComplete="email"
               keyboardType="email-address"
@@ -82,10 +78,11 @@ export default function Login() {
             <AuthField
               ref={passwordRef}
               label={t('Password')}
+              icon="lock"
               secure
               value={password}
               onChangeText={setPassword}
-              placeholder={t('Enter your password')}
+              placeholder={t('Password')}
               autoComplete="current-password"
               textContentType="password"
               returnKeyType="go"
@@ -97,14 +94,14 @@ export default function Login() {
               </Text>
             ) : null}
 
-            <Button title={t('Sign in')} onPress={submit} loading={busy} />
+            <Button title={t('Sign in')} onPress={submit} loading={busy} style={{ marginTop: 4 }} />
 
-            <Divider label={t('Or')} />
+            <Divider label={t('or')} />
 
             <Button
-              title={t('Use demo account · aziz@femate.uz')}
+              title={t('Use demo account')}
               icon="user"
-              variant="secondary"
+              variant="outline"
               onPress={() => {
                 haptic('light');
                 setEmail('aziz@femate.uz');
@@ -113,21 +110,21 @@ export default function Login() {
               }}
             />
 
-            <View style={{ flex: 1, minHeight: 12 }} />
+            <View style={{ flex: 1, minHeight: 8 }} />
             <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
-              <Text variant="callout" color="secondary">
-                {t('Don’t have an account?')}
+              <Text variant="footnote" color="secondary">
+                {t('New to FeMate?')}
               </Text>
               <Link href="/register" asChild>
                 <Pressable accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
-                  <Text variant="callout" weight="700">
-                    {t('Sign up')}
+                  <Text variant="footnote" weight="700">
+                    {t('Create an account')}
                   </Text>
                 </Pressable>
               </Link>
             </View>
           </Stagger>
-        </FadeIn>
+        </AuthShell>
       </KeyboardScreen>
       {curtain}
     </View>

@@ -1,10 +1,9 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, View, type TextInput } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AuthField } from '@/components/AuthField';
-import { AuthHero } from '@/components/AuthHero';
+import { AuthField, EMAIL_RE } from '@/components/AuthField';
+import { AuthShell } from '@/components/AuthHero';
 import { KeyboardScreen, useKeyboardHeight } from '@/components/KeyboardScreen';
 import { Button, haptic, Text } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
@@ -13,14 +12,13 @@ import { useSession } from '@/store/session';
 import { useTheme } from '@/theme';
 import { useT } from '@/i18n';
 import { useCurtain } from '@/components/Curtain';
-import { FadeIn, Stagger } from '@/components/motion';
+import { Stagger } from '@/components/motion';
 
 export default function Register() {
   const { run: closeCurtain, curtain } = useCurtain();
   const { t } = useT();
   const { c } = useTheme();
   const typing = useKeyboardHeight() > 0;
-  const insets = useSafeAreaInsets();
   const signIn = useSession((s) => s.signIn);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -41,7 +39,7 @@ export default function Register() {
       setError(t('Enter your name.'));
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    if (!EMAIL_RE.test(email.trim())) {
       haptic('warning');
       setError(t('Enter a valid email, like you@example.com.'));
       return;
@@ -67,19 +65,20 @@ export default function Register() {
 
   return (
     <View style={{ flex: 1 }}>
-      <KeyboardScreen style={{ backgroundColor: c.bg }} bounces={false}>
-        <AuthHero compact={typing} subtitle={t('Two minutes to set up. You stay in control of every transfer.')} />
-        <FadeIn
-          from={80}
-          duration={640}
-          style={{ flex: 1, paddingHorizontal: 28, paddingTop: typing ? 20 : 12, paddingBottom: insets.bottom + 20, gap: 18 }}
-        >
-          <Stagger start={160} step={50}>
-            <Text variant="title" accessibilityRole="header">
-              {t('Create account')}
-            </Text>
+      <KeyboardScreen style={{ backgroundColor: c.heroFrom }} bounces={false}>
+        <AuthShell compact={typing} onBack={() => router.back()}>
+          <Stagger start={200} step={50}>
+            <View style={{ gap: 6 }}>
+              <Text variant="title" accessibilityRole="header">
+                {t('Create account')}
+              </Text>
+              <Text variant="callout" color="secondary">
+                {t('Two minutes to set up. You stay in control of every transfer.')}
+              </Text>
+            </View>
             <AuthField
               label={t('Name')}
+              icon="user"
               value={name}
               onChangeText={setName}
               placeholder={t('Your name')}
@@ -90,9 +89,11 @@ export default function Register() {
             <AuthField
               ref={emailRef}
               label={t('Email')}
+              icon="mail"
+              valid={EMAIL_RE.test(email.trim())}
               value={email}
               onChangeText={setEmail}
-              placeholder={t('Enter your email')}
+              placeholder={t('Email address')}
               autoCapitalize="none"
               keyboardType="email-address"
               autoComplete="email"
@@ -102,6 +103,7 @@ export default function Register() {
             <AuthField
               ref={passRef}
               label={t('Password')}
+              icon="lock"
               secure
               value={password}
               onChangeText={setPassword}
@@ -119,17 +121,17 @@ export default function Register() {
             <Button title={t('Continue')} onPress={submit} loading={busy} disabled={!passwordOk} />
             <View style={{ flex: 1, minHeight: 12 }} />
             <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
-              <Text variant="callout" color="secondary">
+              <Text variant="footnote" color="secondary">
                 {t('Already have an account?')}
               </Text>
               <Pressable accessibilityRole="link" onPress={() => router.back()} style={{ minHeight: 44, justifyContent: 'center' }}>
-                <Text variant="callout" weight="700">
+                <Text variant="footnote" weight="700">
                   {t('Sign in')}
                 </Text>
               </Pressable>
             </View>
           </Stagger>
-        </FadeIn>
+        </AuthShell>
       </KeyboardScreen>
       {curtain}
     </View>

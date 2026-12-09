@@ -2,11 +2,11 @@ import type { Account } from '@femate/shared';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { type IconName } from '@/components/Icon';
-import { KeyboardInput, KeyboardScreen } from '@/components/KeyboardScreen';
-import { Button, haptic, IconTile, Text } from '@/components/ui';
+import { HeroShell } from '@/components/hero';
+import { Icon, type IconName } from '@/components/Icon';
+import { KeyboardInput } from '@/components/KeyboardScreen';
+import { Button, font, haptic, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
 import { useCurrency } from '@/lib/currency';
 import { formatMoney, formatWhole, parseWhole } from '@/lib/format';
@@ -24,8 +24,7 @@ const ROWS: { type: Account['type']; label: string; hint: string; icon: IconName
 export default function StartingBalances() {
   const { t } = useT();
   const cur = useCurrency();
-  const { c, dark } = useTheme();
-  const insets = useSafeAreaInsets();
+  const { c } = useTheme();
   const accounts = useAccounts();
   const setBalance = useSetBalance();
   const [values, setValues] = useState<Record<Account['type'], number>>({ card: 0, cash: 0, savings: 0 });
@@ -60,60 +59,41 @@ export default function StartingBalances() {
   };
 
   return (
-    <KeyboardScreen
-      style={{ backgroundColor: dark ? c.bg : c.card }}
-      contentContainerStyle={{
-        flexGrow: 1,
-        paddingTop: insets.top + 24,
-        paddingHorizontal: 24,
-        paddingBottom: insets.bottom + 24,
-        gap: 28,
-      }}
+    <HeroShell
+      back={router.canGoBack() ? () => router.back() : undefined}
+      title={t('How much do you have right now?')}
+      subtitle={t('FeMate starts from your real money. Nothing is charged; these are just your starting numbers.')}
+      footer={
+        <View style={{ gap: space.sm }}>
+          {error ? (
+            <Text variant="footnote" color="danger">
+              {error}
+            </Text>
+          ) : null}
+          <Button title={total > 0 ? t('Start with {amount}', { amount: formatMoney(total, cur) }) : t('Continue')} onPress={save} loading={busy} />
+          <Button title={t('Skip for now')} variant="plain" size="medium" onPress={() => router.replace('/(tabs)')} disabled={busy} />
+        </View>
+      }
     >
-      <View style={{ gap: 14 }}>
-        <IconTile name="wallet" bg={c.brand} fg={c.onBrand} size={64} iconSize={30} />
-        <Text variant="title" style={{ fontSize: 30, lineHeight: 35 }} accessibilityRole="header">
-          {t('How much do you have right now?')}
-        </Text>
-        <Text variant="body" color="secondary" style={{ fontSize: 17, lineHeight: 24 }}>
-          FeMate starts from your real money. Nothing is charged; these are just your starting numbers.
-        </Text>
-      </View>
-
       {ROWS.map((r) => (
         <View key={r.type} style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <IconTile name={r.icon} bg={c.fill} fg={c.label} size={30} iconSize={17} rounded={9} />
+            <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c.fill, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name={r.icon} size={17} color={c.label} />
+            </View>
             <Text variant="callout" weight="600">
               {t(r.label)}
             </Text>
           </View>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'baseline',
-              gap: 8,
-              borderBottomWidth: 2,
-              borderBottomColor: c.accent,
-              paddingBottom: 6,
-            }}
-          >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 60, borderRadius: 16, paddingHorizontal: 16, backgroundColor: c.fill }}>
             <KeyboardInput
               accessibilityLabel={t(r.label)}
               value={values[r.type] ? formatWhole(values[r.type], cur) : ''}
               placeholder="0"
-              placeholderTextColor={c.secondary}
-              onChangeText={(t) => setValues((v) => ({ ...v, [r.type]: parseWhole(t, cur) }))}
+              placeholderTextColor={c.chevron}
+              onChangeText={(v) => setValues((x) => ({ ...x, [r.type]: parseWhole(v, cur) }))}
               keyboardType="number-pad"
-              style={{
-                flex: 1,
-                fontSize: 30,
-                fontWeight: '700',
-                letterSpacing: -0.6,
-                color: c.label,
-                fontVariant: ['tabular-nums'],
-                padding: 0,
-              }}
+              style={[{ flex: 1, height: 58, fontSize: 26, letterSpacing: -0.6, color: c.label, fontVariant: ['tabular-nums'], padding: 0 }, font('700')]}
             />
             <Text variant="headline" color="secondary" weight="600">
               {cur}
@@ -124,24 +104,6 @@ export default function StartingBalances() {
           </Text>
         </View>
       ))}
-
-      <View style={{ flex: 1 }} />
-
-      {error ? (
-        <Text variant="footnote" color="danger">
-          {error}
-        </Text>
-      ) : null}
-
-      <View style={{ gap: space.sm }}>
-        <Button
-          title={total > 0 ? t('Start with {amount}', { amount: formatMoney(total, cur) }) : t('Continue')}
-          iconRight="arrowRight"
-          onPress={save}
-          loading={busy}
-        />
-        <Button title={t("Skip for now")} variant="plain" onPress={() => router.replace('/(tabs)')} disabled={busy} />
-      </View>
-    </KeyboardScreen>
+    </HeroShell>
   );
 }

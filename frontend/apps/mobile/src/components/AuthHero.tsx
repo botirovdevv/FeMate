@@ -1,48 +1,59 @@
-import { useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
-import { useTheme } from '@/theme';
+import { useT } from '@/i18n';
+import { radius, useTheme } from '@/theme';
+import { GlassButton, HeroGradient, useRiseIn } from './hero';
 import { LogoMark, Wordmark } from './Logo';
 import { Text } from './ui';
-import { BrandMark } from './slate';
 
 /**
- * Sign-in / sign-up hero: a black block whose bottom edge sweeps in a curve (reference design), with the
- * FeMate mark and a line under it. Collapses to a short bar while the keyboard is up.
+ * Sign-in / sign-up layout (reference Login): the gradient top with a round back button and the centered logo,
+ * then a white sheet that rises over it holding the form. The top shrinks while the keyboard is up.
  */
-export function AuthHero({ subtitle, compact, children }: { subtitle: string; compact?: boolean; children?: ReactNode }) {
+export function AuthShell({ compact, onBack, children }: { compact?: boolean; onBack?: () => void; children: ReactNode }) {
   const { c } = useTheme();
+  const { t } = useT();
   const insets = useSafeAreaInsets();
-  const [width, setWidth] = useState(390);
-  const height = compact ? insets.top + 72 : insets.top + 250;
-  // The curve: high on the right, dipping below the block toward the left third, like the reference.
-  const curve = compact ? 0 : 70;
-  const d = `M0 0 H${width} V${height - curve * 1.6} C${width * 0.78} ${height + curve * 0.2} ${width * 0.42} ${height + curve * 0.25} 0 ${height - curve * 0.35} Z`;
+  const rise = useRiseIn(80, 120);
   return (
-    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: height + (compact ? 0 : curve * 0.25) }}>
-      <Svg width={width} height={height + curve} style={{ position: 'absolute', top: 0, left: 0 }} accessibilityElementsHidden importantForAccessibility="no">
-        <Path d={compact ? `M0 0 H${width} V${height} H0 Z` : d} fill={c.hero} />
-      </Svg>
-      <View style={{ paddingTop: insets.top + (compact ? 14 : 44), paddingHorizontal: 28, gap: 10 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <LogoMark size={compact ? 30 : 38} variant="tile" animated={!compact} />
-          <Wordmark size={compact ? 20 : 26} dark />
+    <View style={{ flexGrow: 1, backgroundColor: c.bg }}>
+      <HeroGradient style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 440 }} />
+      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 20, height: compact ? insets.top + 64 : insets.top + 210 }}>
+        <View style={{ height: 44, justifyContent: 'center' }}>
+          {onBack ? <GlassButton icon="arrowLeft" label={t('Back')} onPress={onBack} /> : null}
         </View>
-        {compact ? null : <BrandMark />}
         {compact ? null : (
-          <Text variant="callout" color="rgba(255,255,255,0.62)" style={{ maxWidth: 260 }}>
-            {subtitle}
-          </Text>
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingBottom: 30 }}>
+            <LogoMark size={40} variant="tile" animated />
+            <Wordmark size={30} dark />
+          </View>
         )}
-        {compact ? null : children}
       </View>
+      <Animated.View
+        style={[
+          {
+            flexGrow: 1,
+            backgroundColor: c.bg,
+            borderTopLeftRadius: radius.sheet,
+            borderTopRightRadius: radius.sheet,
+            paddingHorizontal: 24,
+            paddingTop: 28,
+            paddingBottom: insets.bottom + 20,
+            gap: 16,
+          },
+          rise,
+        ]}
+      >
+        {children}
+      </Animated.View>
     </View>
   );
 }
 
-/** Thin rule with a word in the middle ("Or"). */
+/** Thin rule with a word in the middle ("or"). */
 export function Divider({ label }: { label: string }) {
   const { c } = useTheme();
   return (

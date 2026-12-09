@@ -682,6 +682,29 @@ export const mockApi = {
     out.source = 'voice';
     return { transcript, transaction: out };
   },
+  async updateTransaction(id: string, b: { description?: string; category?: Category }): Promise<Transaction> {
+    await delay(200);
+    const tx = db.transactions.find((x) => x.id === id);
+    if (!tx) throw new ApiError('NOT_FOUND', 'That transaction doesn’t exist.');
+    if (b.category && (b.category === 'transfer' || tx.category === 'transfer')) throw new ApiError('NOT_EDITABLE', 'A transfer’s category can’t be changed.');
+    if (b.description !== undefined) tx.description = b.description;
+    if (b.category) tx.category = b.category;
+    return { ...tx };
+  },
+  async deleteTransaction(id: string): Promise<{ ok: true }> {
+    await delay(200);
+    const i = db.transactions.findIndex((x) => x.id === id);
+    const tx = db.transactions[i];
+    if (!tx) throw new ApiError('NOT_FOUND', 'That transaction doesn’t exist.');
+    if (!['manual', 'voice'].includes(tx.source) || tx.direction !== 'out' || tx.category === 'transfer') {
+      throw new ApiError('NOT_DELETABLE', 'Only expenses you typed or said can be deleted.');
+    }
+    if (tx.familyId) throw new ApiError('NOT_DELETABLE', 'Family budget spends can’t be deleted.');
+    db.transactions.splice(i, 1);
+    const acc = db.accounts.find((a) => a.id === tx.accountId);
+    if (acc) acc.balance += tx.amount;
+    return { ok: true };
+  },
   async dailySummary(): Promise<DailySummary> {
     await delay(120);
     return dailySummary();

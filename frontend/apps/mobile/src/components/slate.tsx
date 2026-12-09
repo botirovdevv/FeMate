@@ -1,11 +1,13 @@
-// "Slate" style building blocks: a black hero block over a white page, round icon actions, black pill buttons.
-// The Family screens use them first; the app-wide redesign will reuse them.
+// Building blocks after the reference design: a dark gradient hero with glass buttons, a white sheet that rises over
+// it, round icon actions and lime pill buttons. Every screen is built from these.
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useTheme } from '@/theme';
+import { radius, useTheme } from '@/theme';
+import { GlassButton, HeroGradient, useRiseIn } from './hero';
 import { Icon, type IconName } from './Icon';
 import { FadeIn, GrowBar, MotionScope, Stagger } from './motion';
 import { TAB_BAR_SPACE } from './PillTabBar';
@@ -44,7 +46,7 @@ export function useSlate(): SlatePalette {
     heroBg: c.hero,
     heroText: '#FFFFFF',
     heroMuted: 'rgba(255,255,255,0.56)',
-    heroButton: dark ? '#2C2C2F' : '#1C1C1E',
+    heroButton: c.glass,
     heroTrack: dark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.18)',
     bg: c.bg,
     surface: c.card,
@@ -68,52 +70,69 @@ export function useSlate(): SlatePalette {
 
 /** Round button on the hero (back, settings, +). */
 export function HeroButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
-  const s = useSlate();
   return (
-    <PressableScale
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: s.heroButton, alignItems: 'center', justifyContent: 'center' }}
-    >
-      <Icon name={icon} size={20} color={s.heroText} strokeWidth={2} />
-    </PressableScale>
+    <GlassButton icon={icon} label={label} onPress={onPress} />
   );
 }
 
-/** Black block at the top of the page with a title, optional back button and right-side buttons. */
+/** Space the white sheet overlaps the bottom of the hero. */
+export const SHEET_OVERLAP = 28;
+
+/**
+ * Gradient hero: back button and title in one row (inner pages, "← Budget"), or a large title (tab pages), optional
+ * right-side buttons and content under it. The page's white sheet overlaps its bottom edge.
+ */
 export function HeroHeader({ title, back, right, children }: { title: string; back?: boolean; right?: ReactNode; children?: ReactNode }) {
   const s = useSlate();
   const { t } = useT();
   const insets = useSafeAreaInsets();
   return (
-    <View
-      style={{
-        backgroundColor: s.heroBg,
-        paddingTop: insets.top + 8,
-        paddingHorizontal: 20,
-        paddingBottom: 24,
-        borderBottomLeftRadius: 28,
-        borderBottomRightRadius: 28,
-        gap: 20,
-      }}
-    >
+    <HeroGradient style={{ paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: 24 + SHEET_OVERLAP, gap: 18 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}>
         {back ? (
-          <HeroButton icon="chevronLeft" label={t('Back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+          <HeroButton icon="arrowLeft" label={t('Back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
         ) : null}
         <Text
           accessibilityRole="header"
-          style={{ flex: 1, fontSize: 30, lineHeight: 36, fontWeight: '600', letterSpacing: -0.6, color: s.heroText }}
+          style={
+            back
+              ? { flex: 1, fontSize: 20, lineHeight: 26, fontWeight: '600', letterSpacing: -0.4, color: s.heroText }
+              : { flex: 1, fontSize: 30, lineHeight: 36, fontWeight: '600', letterSpacing: -0.9, color: s.heroText }
+          }
           numberOfLines={1}
         >
           {title}
         </Text>
         {right ? <View style={{ flexDirection: 'row', gap: 10 }}>{right}</View> : null}
       </View>
-      <BrandMark style={{ marginTop: -12, marginLeft: back ? 56 : 0 }} />
       {children ? <FadeIn from={10}>{children}</FadeIn> : null}
-    </View>
+    </HeroGradient>
+  );
+}
+
+/** The white page under a hero: overlaps it with a rounded top and rises in on mount. */
+export function Sheet({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const s = useSlate();
+  const rise = useRiseIn(60);
+  return (
+    <Animated.View
+      style={[
+        {
+          marginTop: -SHEET_OVERLAP,
+          backgroundColor: s.bg,
+          borderTopLeftRadius: radius.sheet,
+          borderTopRightRadius: radius.sheet,
+          paddingHorizontal: 20,
+          paddingTop: 26,
+          gap: 28,
+          flexGrow: 1,
+        },
+        rise,
+        style,
+      ]}
+    >
+      {children}
+    </Animated.View>
   );
 }
 
@@ -136,19 +155,19 @@ export function SlatePage({
   const insets = useSafeAreaInsets();
   return (
     <MotionScope replayOnFocus={tabs}>
-      <View style={{ flex: 1, backgroundColor: s.bg }}>
+      <View style={{ flex: 1, backgroundColor: s.heroBg }}>
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentInsetAdjustmentBehavior="never"
           keyboardShouldPersistTaps="handled"
           // The hero is part of the scroll content so pull-to-refresh pulls it down with the page.
-          refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={s.muted} /> : undefined}
-          contentContainerStyle={{ paddingBottom: insets.bottom + 32 + (tabs ? TAB_BAR_SPACE : 0) }}
+          refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor="#FFFFFF" /> : undefined}
+          contentContainerStyle={{ flexGrow: 1 }}
         >
           {hero}
-          <View style={{ paddingHorizontal: 20, paddingTop: 24, gap: 28 }}>
+          <Sheet style={{ paddingBottom: insets.bottom + 32 + (tabs ? TAB_BAR_SPACE : 0) }}>
             <Stagger start={120}>{children}</Stagger>
-          </View>
+          </Sheet>
         </ScrollView>
       </View>
     </MotionScope>
@@ -224,7 +243,7 @@ export function CircleAction({
   );
 }
 
-/** Full-width pill button. Primary is black (white in dark mode); loading shows two pulsing dots. */
+/** Full-width pill button. Primary is the lime brand pill; disabled turns a pale tint of it. Loading shows dots. */
 export function PillButton({
   title,
   onPress,
@@ -243,8 +262,9 @@ export function PillButton({
   style?: StyleProp<ViewStyle>;
 }) {
   const s = useSlate();
-  const bg = variant === 'primary' ? s.primary : variant === 'danger' ? s.dangerTint : s.secondaryBg;
-  const fg = variant === 'primary' ? s.onPrimary : variant === 'danger' ? s.danger : s.text;
+  const off = !!disabled && !loading;
+  const bg = variant === 'primary' ? (off ? s.brandTint : s.brand) : variant === 'danger' ? s.dangerTint : s.secondaryBg;
+  const fg = variant === 'primary' ? (off ? s.muted : s.onBrand) : variant === 'danger' ? s.danger : s.text;
   const [surface, outer] = splitButtonStyle(style);
   return (
     <PressableScale
@@ -255,7 +275,7 @@ export function PillButton({
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityState={{ disabled: !!disabled, busy: !!loading }}
-      style={[{ opacity: disabled ? 0.4 : 1 }, outer]}
+      style={[{ opacity: off && variant !== 'primary' ? 0.45 : 1 }, outer]}
     >
       <MorphSurface
         loading={loading}
@@ -374,8 +394,8 @@ export function SlateRow({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 14,
-        paddingVertical: 14,
-        borderBottomWidth: last ? 0 : 1,
+        paddingVertical: 13,
+        borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth * 2,
         borderBottomColor: s.border,
       }}
     >
@@ -384,17 +404,15 @@ export function SlateRow({
           width: 44,
           height: 44,
           borderRadius: 22,
-          borderWidth: 1,
-          borderColor: s.border,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: avatar ? s.surface : s.bg,
+          backgroundColor: s.secondaryBg,
         }}
       >
         {avatar ? (
           <Text style={{ fontSize: 16, fontWeight: '600', color: s.text }}>{avatar}</Text>
         ) : icon ? (
-          <Icon name={icon} size={19} color={s.text} strokeWidth={1.8} />
+          <Icon name={icon} size={20} color={s.text} />
         ) : null}
       </View>
       <View style={{ flex: 1, gap: 2 }}>
@@ -460,16 +478,16 @@ export function PillChip({ label, selected, onPress }: { label: string; selected
       accessibilityState={{ selected: !!selected }}
       style={{
         flexGrow: 1,
-        height: 44,
+        height: 38,
         paddingHorizontal: 14,
-        borderRadius: 22,
+        borderRadius: 19,
         backgroundColor: selected ? s.primary : s.secondaryBg,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
       <Text
-        style={{ fontSize: 14, fontWeight: '600', color: selected ? s.onPrimary : s.text, fontVariant: ['tabular-nums'] }}
+        style={{ fontSize: 13.5, fontWeight: '600', color: selected ? s.onPrimary : s.text, fontVariant: ['tabular-nums'] }}
         numberOfLines={1}
       >
         {label}
@@ -515,7 +533,6 @@ export function SheetBody({ title, note, children }: { title: string; note?: str
       contentContainerStyle={{ padding: 24, paddingTop: 28, paddingBottom: insets.bottom + 24, gap: 22 }}
     >
       <View style={{ gap: 6 }}>
-        <BrandMark style={{ marginBottom: 6 }} />
         <Text accessibilityRole="header" style={{ fontSize: 26, lineHeight: 32, fontWeight: '600', letterSpacing: -0.4, color: s.text }}>
           {title}
         </Text>
@@ -613,17 +630,5 @@ export function TextField({
         ]}
       />
     </View>
-  );
-}
-
-/** A short lime bar: the brand mark under hero titles and above sheet titles. */
-export function BrandMark({ style }: { style?: StyleProp<ViewStyle> }) {
-  const s = useSlate();
-  return (
-    <View
-      accessibilityElementsHidden
-      importantForAccessibility="no"
-      style={[{ width: 28, height: 4, borderRadius: 2, backgroundColor: s.brand }, style]}
-    />
   );
 }

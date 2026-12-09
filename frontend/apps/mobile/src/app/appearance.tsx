@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { HeroShell } from '@/components/hero';
 import { Icon } from '@/components/Icon';
-import { Button, IconTile, PressableScale, Text } from '@/components/ui';
+import { Button, PressableScale, Text } from '@/components/ui';
 import { useSettings } from '@/store/settings';
-import { space, useTheme } from '@/theme';
+import { useTheme } from '@/theme';
 import { dark as darkPalette, light as lightPalette, type Palette } from '@/theme/colors';
 import { msg, useT } from '@/i18n';
 
@@ -18,31 +18,15 @@ const OPTIONS = [
 export default function AppearanceSetup() {
   const { t } = useT();
   const { c } = useTheme();
-  const insets = useSafeAreaInsets();
   const { appearance, setAppearance } = useSettings();
   const selected = appearance === 'dark' ? 'dark' : 'light';
 
   return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: c.bg,
-        paddingTop: insets.top + 24,
-        paddingBottom: insets.bottom + 24,
-        paddingHorizontal: 24,
-        gap: space.xl,
-      }}
+    <HeroShell
+      title={t('Choose your look')}
+      subtitle={t('Pick the background colour for FeMate. You can change it any time in Settings → Appearance.')}
+      footer={<Button title={t('Continue')} onPress={() => router.replace('/onboarding')} />}
     >
-      <View style={{ gap: 12 }}>
-        <IconTile name="sun" bg={c.brand} fg={c.onBrand} size={64} iconSize={30} />
-        <Text variant="title" style={{ fontSize: 30 }} accessibilityRole="header">
-          {t('Choose your look')}
-        </Text>
-        <Text variant="callout" color="secondary">
-          {t('Pick the background colour for FeMate. You can change it any time in Settings → Appearance.')}
-        </Text>
-      </View>
-
       <View style={{ flexDirection: 'row', gap: 12 }} accessibilityRole="radiogroup">
         {OPTIONS.map((o) => {
           const on = selected === o.id;
@@ -91,9 +75,7 @@ export default function AppearanceSetup() {
         })}
       </View>
 
-      <View style={{ flex: 1 }} />
-      <Button title={t("Continue")} iconRight="arrowRight" onPress={() => router.replace('/onboarding')} />
-    </View>
+    </HeroShell>
   );
 }
 
