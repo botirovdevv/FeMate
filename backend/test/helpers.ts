@@ -36,7 +36,7 @@ export async function setup(opts: { stt?: SttProvider | null; cards?: CardIssuer
   const app = await buildApp({ db, config: { ...config, ...opts.config }, stt: opts.stt, cards: opts.cards ?? null });
   const login = await app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email: DEMO.email, password: DEMO.password } });
   const token = login.json<{ token: string }>().token;
-  const call = async <T = unknown>(method: 'GET' | 'POST' | 'PUT' | 'PATCH', url: string, payload?: unknown) => {
+  const call = async <T = unknown>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: unknown) => {
     const res = await app.inject({ method, url: `/api/v1${url}`, payload: payload as object, headers: { authorization: `Bearer ${token}` } });
     return { status: res.statusCode, body: res.json<T>() };
   };

@@ -1,12 +1,15 @@
 import multipart from '@fastify/multipart';
-import { CATEGORIES, CURRENCIES, type Category, type Currency, type Page, type PendingFamilySpend, type Transaction } from '@femate/shared';
-import { and, desc, eq, gte, lt, lte, or } from 'drizzle-orm';
+import { CATEGORIES, CURRENCIES, type Category, type Currency, type Page, type PendingFamilySpend, type Transaction, type TransactionSource } from '@femate/shared';
+import { and, desc, eq, gte, lt, lte, or, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
-import { addExpense, parsedExpense } from '../bank/expenses';
-import { transactions, users } from '../db/schema';
+import { audit } from '../audit/audit';
+import { userCurrency } from '../bank/currency';
+import { addExpense, parsedExpense, spentText } from '../bank/expenses';
+import { accounts, transactions, users } from '../db/schema';
 import { spendFromFamily } from '../family/requests';
+import { categoryKey } from '../i18n';
 import { ApiError } from '../lib/errors';
 import { decodeCursor, encodeCursor } from '../lib/paginate';
 import { toTransaction } from '../lib/serialize';
@@ -34,6 +37,12 @@ const createBody = z.union([
   }),
 ]);
 const voiceQuery = z.object({ family: z.enum(['true', 'false']).optional() });
+const idParams = z.object({ id: z.string().min(1).max(64) });
+const patchBody = z
+  .object({ description: z.string().trim().min(1).max(200).optional(), category: category.exclude(['transfer']).optional() })
+  .refine((b) => b.description !== undefined || b.category !== undefined, 'Send a new description or category.');
+// Only what the user entered themselves can be deleted: bank, card and agent records are the source of truth.
+const DELETABLE: TransactionSource[] = ['manual', 'voice'];
 
 export async function transactionRoutes(app: FastifyInstance) {
   const { db, llm } = app;
@@ -85,6 +94,56 @@ export async function transactionRoutes(app: FastifyInstance) {
     }
     reply.status(201);
     return out.transaction;
+  });
+
+  /** The caller's own transaction, or 404 (someone else's id looks the same as a missing one). */
+  const own = async (userId: string, id: string) => {
+    const [t] = await db.select().from(transactions).where(and(eq(transactions.id, id), eq(transactions.userId, userId)));
+    if (!t) throw new ApiError(404, 'NOT_FOUND', 'That transaction doesn’t exist.');
+    return t;
+  };
+
+  // Edit: the name and the category only. The amount stays, so balances and budgets never change here.
+  app.patch('/transactions/:id', async (req): Promise<Transaction> => {
+    const { id } = parse(idParams, req.params);
+    const b = parse(patchBody, req.body);
+    const old = await own(req.userId, id);
+    // A move between own accounts is not spending: relabelling it would count it as an expense.
+    if (b.category && old.category === 'transfer') throw new ApiError(409, 'NOT_EDITABLE', 'A transfer’s category can’t be changed.');
+    const [t] = await db
+      .update(transactions)
+      .set({ ...(b.description !== undefined ? { description: b.description } : {}), ...(b.category ? { category: b.category } : {}) })
+      .where(eq(transactions.id, id))
+      .returning();
+    return toTransaction(t!);
+  });
+
+  // Delete an expense the user typed or said, giving the money back to the account it came from.
+  app.delete('/transactions/:id', async (req): Promise<{ ok: true }> => {
+    const { id } = parse(idParams, req.params);
+    const t = await own(req.userId, id);
+    if (!DELETABLE.includes(t.source) || t.direction !== 'out' || t.category === 'transfer') {
+      throw new ApiError(409, 'NOT_DELETABLE', 'Only expenses you typed or said can be deleted.');
+    }
+    if (t.familyId) throw new ApiError(409, 'NOT_DELETABLE', 'Family budget spends can’t be deleted.');
+    await db.transaction(async (tx) => {
+      // Refund only if this request removed the row: a second, parallel delete must not refund again.
+      const gone = await tx.delete(transactions).where(eq(transactions.id, id)).returning({ id: transactions.id });
+      if (!gone.length) throw new ApiError(404, 'NOT_FOUND', 'That transaction doesn’t exist.');
+      await tx
+        .update(accounts)
+        .set({ balance: sql`${accounts.balance} + ${t.amount}` })
+        .where(eq(accounts.id, t.accountId));
+    });
+    const cur = await userCurrency(db, req.userId);
+    await audit(db, req.userId, {
+      actor: 'user',
+      event: 'expense.deleted',
+      decision: 'info',
+      reason: { key: 'Deleted {amount} for {category}: “{what}”.', params: { amount: spentText(t, cur), category: categoryKey(t.category), what: t.description } },
+      details: { transactionId: t.id, amount: t.amount, category: t.category, source: t.source },
+    });
+    return { ok: true };
   });
 
   // Voice input (Stage 6): multipart field "audio" → Groq Whisper → the same categorizer as typed text.
