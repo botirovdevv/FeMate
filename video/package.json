@@ -1,0 +1,25 @@
+{
+  "name": "femate-devfest-video",
+  "private": true,
+  "scripts": {
+    "sfx": "bash scripts/sfx.sh && node scripts/music.mjs",
+    "capture": "bash capture/run.sh",
+    "studio": "remotion studio",
+    "render": "npm run sfx && remotion render FeMate out/raw.mp4 --crf=16 && ffmpeg -loglevel error -y -i out/raw.mp4 -c:v copy -af volume=8.5dB -c:a aac -b:a 192k out/femate-devfest.mp4 && ffmpeg -loglevel error -y -i out/raw.mp4 -c:v copy -an out/femate-devfest-silent.mp4 && rm out/raw.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.549",
+    "@remotion/google-fonts": "^4.0.549",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.549"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "playwright": "^1.65.2",
+    "typescript": "^7.0.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.1": true
+  }
+}

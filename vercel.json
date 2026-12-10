@@ -1,4 +1,9 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "cd frontend && npx -y pnpm@10 install --frozen-lockfile",
+  "buildCommand": "cd frontend && npx -y pnpm@10 --filter web build",
+  "outputDirectory": "frontend/apps/web/out",
   "headers": [
     {
       "source": "/download/(.*).apk",
