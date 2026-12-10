@@ -10,3 +10,5 @@ dist/
 
 *.apk
 *.aab
+# The website serves the APK itself (Vercel deploys from git).
+!frontend/apps/web/public/download/*.apk
