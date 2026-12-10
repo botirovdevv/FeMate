@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = { title: 'FeMate', robots: { index: false } };
 
-// Static export has no server redirect: pick the saved or browser language in the client, Uzbek otherwise.
-const pick = `try{var l=localStorage.getItem('locale');if(!l){var n=(navigator.languages||[navigator.language]).join(',').toLowerCase();l=/(^|,)ru/.test(n)?'ru':/(^|,)uz/.test(n)?'uz':/(^|,)en/.test(n)?'en':'uz'}if(['uz','ru','en'].indexOf(l)<0)l='uz';location.replace('/'+l+'/')}catch(e){location.replace('/uz/')}`;
+// Uzbek by default; a language the visitor picked in the switcher (saved in localStorage) wins.
+const pick = `try{var l=localStorage.getItem('locale');location.replace('/'+(['uz','ru','en'].indexOf(l)<0?'uz':l)+'/')}catch(e){location.replace('/uz/')}`;
 
 export default function Home() {
   return (
