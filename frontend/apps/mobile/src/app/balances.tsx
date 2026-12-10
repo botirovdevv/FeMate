@@ -93,7 +93,7 @@ export default function StartingBalances() {
               placeholderTextColor={c.chevron}
               onChangeText={(v) => setValues((x) => ({ ...x, [r.type]: parseWhole(v, cur) }))}
               keyboardType="number-pad"
-              style={[{ flex: 1, height: 58, fontSize: 26, letterSpacing: -0.6, color: c.label, fontVariant: ['tabular-nums'], padding: 0 }, font('700')]}
+              style={[{ flex: 1, minWidth: 0, height: 58, fontSize: 26, letterSpacing: -0.6, color: c.label, fontVariant: ['tabular-nums'], padding: 0 }, font('700')]}
             />
             <Text variant="headline" color="secondary" weight="600">
               {cur}

@@ -656,4 +656,5 @@ export const ru: Record<string, string> = {
   'Moved {amount}': 'Переведено {amount}',
   'The agent did it. It’s in the audit log.': 'Агент выполнил. Это есть в журнале аудита.',
   'Your balances are up to date.': 'Ваши балансы обновлены.',
+  Security: 'Безопасность',
 };

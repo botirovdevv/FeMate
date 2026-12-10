@@ -377,6 +377,7 @@ export function SlateRow({
   subtitle,
   right,
   last,
+  danger,
   onPress,
 }: {
   icon?: IconName;
@@ -385,6 +386,8 @@ export function SlateRow({
   subtitle?: string;
   right?: ReactNode;
   last?: boolean;
+  /** Destructive action (Sign out): red icon and title. */
+  danger?: boolean;
   onPress?: () => void;
 }) {
   const s = useSlate();
@@ -406,17 +409,17 @@ export function SlateRow({
           borderRadius: 22,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: s.secondaryBg,
+          backgroundColor: danger ? s.dangerTint : s.secondaryBg,
         }}
       >
         {avatar ? (
           <Text style={{ fontSize: 16, fontWeight: '600', color: s.text }}>{avatar}</Text>
         ) : icon ? (
-          <Icon name={icon} size={20} color={s.text} />
+          <Icon name={icon} size={20} color={danger ? s.danger : s.text} />
         ) : null}
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ fontSize: 16, color: s.text, fontWeight: '500' }} numberOfLines={1}>
+        <Text style={{ fontSize: 16, color: danger ? s.danger : s.text, fontWeight: '500' }} numberOfLines={1}>
           {title}
         </Text>
         {subtitle ? (

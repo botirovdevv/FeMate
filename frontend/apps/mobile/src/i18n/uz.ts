@@ -661,4 +661,5 @@ export const uz: Record<string, string> = {
   'Moved {amount}': '{amount} o‘tkazildi',
   'The agent did it. It’s in the audit log.': 'Agent bajardi. Bu audit jurnalida bor.',
   'Your balances are up to date.': 'Balanslaringiz yangilandi.',
+  Security: 'Xavfsizlik',
 };

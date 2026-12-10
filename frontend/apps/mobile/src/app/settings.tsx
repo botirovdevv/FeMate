@@ -6,8 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/Icon';
 import { LogoMark } from '@/components/Logo';
-import { HeroHeader, SlatePage } from '@/components/slate';
-import { Button, Chip, haptic, IconTile, ListRow, PressableScale, SectionLabel, Text } from '@/components/ui';
+import { CodeDigits, HeroHeader, Notice, PillButton, SectionTitle, SlatePage, SlateRow, useSlate } from '@/components/slate';
+import { Button, Chip, haptic, Segmented, Text } from '@/components/ui';
 import { api, errorMessage, usingMock } from '@/lib/api';
 import { useCurrency } from '@/lib/currency';
 import { formatAmount } from '@/lib/format';
@@ -38,6 +38,7 @@ const MODES: { id: Appearance; label: string; icon: IconName }[] = [
 export default function Settings() {
   const cur = useCurrency();
   const { c, dark } = useTheme();
+  const s = useSlate();
   const me = useMe();
   const family = useFamily();
   const daily = useDailySummary();
@@ -131,212 +132,244 @@ export default function Settings() {
   // A code is done once it expires or the bot has linked the chat.
   const activeCode = code && codeLeftMin > 0 && !me.data?.telegramLinked ? code : null;
 
-  const group = { backgroundColor: c.card, borderRadius: 22, overflow: 'hidden' as const };
+  // Value + chevron on the right of a row, like the rest of the Slate pages.
+  const value = (text: string, opts?: { color?: string; chevron?: boolean }) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+      <Text variant="callout" color={opts?.color ?? s.muted} tabular numberOfLines={1} style={{ flexShrink: 1 }}>
+        {text}
+      </Text>
+      {opts?.chevron === false ? null : <Icon name="chevronRight" size={16} color={c.chevron} strokeWidth={2} />}
+    </View>
+  );
+  const editBudget = () => router.push({ pathname: '/onboarding', params: { mode: 'edit' } });
 
   return (
-    <SlatePage
-      hero={
-        <HeroHeader title={t('Profile')} back>
-          <View style={{ alignItems: 'center', gap: 10, paddingBottom: 4 }}>
-            {/* Avatar in a dashed ring, like the reference profile; it springs in. */}
-            <PopIn>
-              <View
-                style={{
-                  width: 92,
-                  height: 92,
-                  borderRadius: 46,
-                  borderWidth: 1.5,
-                  borderStyle: 'dashed',
-                  borderColor: c.brand,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
+    <>
+      <SlatePage
+        hero={
+          <HeroHeader title={t('Profile')} back>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <PopIn>
                 <View
                   style={{
-                    width: 76,
-                    height: 76,
-                    borderRadius: 38,
-                    backgroundColor: '#FFFFFF',
+                    width: 60,
+                    height: 60,
+                    borderRadius: 30,
+                    backgroundColor: s.brand,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <Text variant="title" color="#000000" weight="600">
+                  <Text variant="title2" color={s.onBrand} weight="700">
                     {(u?.name ?? 'A').charAt(0).toUpperCase()}
                   </Text>
                 </View>
+              </PopIn>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text variant="title2" color={s.heroText} numberOfLines={1}>
+                  {u?.name ?? '…'}
+                </Text>
+                <Text variant="footnote" color={s.heroMuted} numberOfLines={1}>
+                  {u?.email}
+                </Text>
               </View>
-            </PopIn>
-            <View style={{ alignItems: 'center', gap: 2 }}>
-              <Text variant="title2" color="#FFFFFF" numberOfLines={1}>
-                {u?.name ?? '…'}
-              </Text>
-              <Text variant="footnote" color="rgba(255,255,255,0.56)" numberOfLines={1}>
-                {u?.email}
-              </Text>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  paddingHorizontal: 12,
+                  paddingVertical: 7,
+                  borderRadius: 16,
+                  backgroundColor: s.heroButton,
+                }}
+              >
+                <Icon name="shield" size={13} color={s.brand} strokeWidth={2.2} />
+                <Text variant="caption" color={s.heroText} weight="600">
+                  {perms.data?.level ?? '…'}
+                </Text>
+              </View>
             </View>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 6,
-                paddingHorizontal: 12,
-                paddingVertical: 6,
-                borderRadius: 16,
-                borderWidth: 1,
-                borderColor: 'rgba(255,255,255,0.16)',
-                backgroundColor: 'rgba(255,255,255,0.06)',
-              }}
-            >
-              <Icon name="shield" size={13} color="rgba(255,255,255,0.7)" strokeWidth={2} />
-              <Text variant="caption" color="rgba(255,255,255,0.7)" weight="600">
-                Agent level {perms.data?.level ?? '…'}
-              </Text>
-            </View>
-          </View>
-        </HeroHeader>
-      }
-    >
-      <View>
-        <SectionLabel>{t('Appearance')}</SectionLabel>
-        <View style={{ ...group, padding: 12, flexDirection: 'row', gap: 8 }} accessibilityRole="radiogroup">
-          {MODES.map((m) => {
-            const on = appearance === m.id;
-            // PressableScale's style lands inside its Pressable, so a wrapper takes the row's space.
-            return (
-              <View key={m.id} style={{ flex: 1 }}>
-                <PressableScale
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: on }}
-                  onPress={() => setAppearance(m.id)}
-                  style={{
-                    borderWidth: 2,
-                    borderColor: on ? c.accent : 'transparent',
-                    borderRadius: 14,
-                    paddingTop: 10,
-                    paddingBottom: 8,
-                    backgroundColor: c.fill,
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  <Icon name={m.icon} size={24} color={c.label} />
-                  <Text variant="footnote" weight="600" numberOfLines={1}>
-                    {t(m.label)}
-                  </Text>
-                </PressableScale>
-              </View>
-            );
-          })}
+          </HeroHeader>
+        }
+      >
+        <View style={{ gap: 12 }}>
+          <SectionTitle title={t('Appearance')} />
+          <Segmented
+            options={MODES.map((m) => ({ value: m.id, label: t(m.label), icon: m.icon }))}
+            value={appearance}
+            onChange={setAppearance}
+          />
         </View>
-      </View>
 
-      <View>
-        <SectionLabel>{t('Language')}</SectionLabel>
-        <View style={{ ...group, padding: 6, flexDirection: 'row', gap: 4 }} accessibilityRole="radiogroup">
-          {LANGS.map((l) => {
-            const on = language === l.value;
-            return (
-              <View key={l.value} style={{ flex: 1 }}>
-                <PressableScale
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: on }}
-                  accessibilityLabel={l.label}
-                  onPress={() => setLanguage(l.value)}
-                  style={{
-                    height: 44,
-                    borderRadius: 22,
-                    backgroundColor: on ? c.accent : 'transparent',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Text variant="footnote" weight="600" color={on ? c.onAccent : c.label} numberOfLines={1}>
-                    {l.label}
-                  </Text>
-                </PressableScale>
-              </View>
-            );
-          })}
+        <View style={{ gap: 12 }}>
+          <SectionTitle title={t('Language')} />
+          <Segmented options={LANGS.map((l) => ({ value: l.value, label: l.label }))} value={language} onChange={setLanguage} />
         </View>
-      </View>
 
-      <View>
-        <SectionLabel>{t('Money and voice')}</SectionLabel>
-        <View style={group}>
-          <ListRow icon="cash" tile="#0E7A4B" title={t('Currency')} value={cur} onPress={() => setPicker('currency')} />
-          <ListRow
+        <View>
+          <SectionTitle title={t('Money and voice')} />
+          <SlateRow icon="cash" title={t('Currency')} right={value(cur)} onPress={() => setPicker('currency')} />
+          <SlateRow
             icon="mic"
-            tile="#AF52DE"
             title={t('Voice language')}
-            value={t(VOICE_LABEL[u?.voiceLanguage ?? 'auto'])}
+            right={value(t(VOICE_LABEL[u?.voiceLanguage ?? 'auto']))}
             onPress={() => setPicker('voice')}
             last
           />
         </View>
-      </View>
 
-      <View>
-        <SectionLabel>{t('Budget')}</SectionLabel>
-        <View style={group}>
-          <ListRow
+        <View>
+          <SectionTitle title={t('Budget')} />
+          <SlateRow
             icon="wallet"
-            tile="#0E7A4B"
             title={t('Monthly income')}
-            value={formatAmount(u?.monthlyIncome ?? 0, cur)}
-            onPress={() => router.push({ pathname: '/onboarding', params: { mode: 'edit' } })}
+            right={value(formatAmount(u?.monthlyIncome ?? 0, cur))}
+            onPress={editBudget}
           />
-          <ListRow
-            icon="home"
-            tile="#FF9500"
-            title={t('Fixed costs')}
-            value={formatAmount(u?.fixedCostsMonthly ?? 0, cur)}
-            onPress={() => router.push({ pathname: '/onboarding', params: { mode: 'edit' } })}
-          />
-          <ListRow
+          <SlateRow icon="home" title={t('Fixed costs')} right={value(formatAmount(u?.fixedCostsMonthly ?? 0, cur))} onPress={editBudget} />
+          <SlateRow
             icon="target"
-            tile="#007AFF"
             title={t('Savings goal')}
-            value={formatAmount(u?.savingsGoalMonthly ?? 0, cur)}
-            onPress={() => router.push({ pathname: '/onboarding', params: { mode: 'edit' } })}
+            right={value(formatAmount(u?.savingsGoalMonthly ?? 0, cur))}
+            onPress={editBudget}
           />
-          <ListRow
+          <SlateRow
             icon="gauge"
-            tile="#30B0C7"
             title={t('Daily allowance')}
-            value={formatAmount(daily.data?.dailyAllowance ?? 0, cur)}
-            valueColor={c.accent}
+            right={value(formatAmount(daily.data?.dailyAllowance ?? 0, cur), { color: s.text, chevron: false })}
             last
           />
         </View>
-      </View>
 
-      <View>
-        <SectionLabel>{t('Notifications')}</SectionLabel>
-        <View style={group}>
-          <ListRow icon="clock" tile="#5856D6" title={t('Daily report')} value={reportTime} onPress={() => setPicker('time')} />
-          <ListRow
+        <View>
+          <SectionTitle title={t('Notifications')} />
+          <SlateRow icon="clock" title={t('Daily report')} right={value(reportTime)} onPress={() => setPicker('time')} />
+          <SlateRow
             icon="bell"
-            tile="#E5484D"
             title={t('Notifications')}
             last
             right={
               <Switch
                 value={pushEnabled}
                 onValueChange={togglePush}
-                trackColor={{ true: '#34C759', false: c.fill2 }}
+                trackColor={{ true: c.accent, false: c.fill2 }}
+                thumbColor={pushEnabled ? c.onAccent : undefined}
                 accessibilityLabel={t('Notifications')}
               />
             }
           />
+          {notice ? (
+            <View style={{ marginTop: 8 }}>
+              <Notice tone="info" text={notice} />
+            </View>
+          ) : null}
         </View>
-        {notice ? (
-          <Text variant="footnote" color="secondary" style={{ paddingHorizontal: 16, paddingTop: 8 }} accessibilityLiveRegion="polite">
-            {notice}
+
+        <View>
+          <SectionTitle title={t('Family')} />
+          <SlateRow
+            icon="family"
+            title={t('Family budget')}
+            right={value(family.data ? family.data.family.name : t('Set up'))}
+            last
+            onPress={() => router.push('/family')}
+          />
+        </View>
+
+        <View>
+          <SectionTitle title={t('FeMate card')} />
+          <SlateRow icon="card" title={t('Virtual card')} right={value('')} last onPress={() => router.push('/card')} />
+        </View>
+
+        <View style={{ gap: 12 }}>
+          <SectionTitle title={t('Telegram bot')} />
+          <View style={{ backgroundColor: s.surface, borderRadius: 22, padding: 18, gap: 14 }}>
+            <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+              <View
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  backgroundColor: s.secondaryBg,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name="send" size={20} color={s.text} />
+              </View>
+              <Text variant="footnote" color="secondary" style={{ flex: 1, fontSize: 14, lineHeight: 19 }}>
+                {t(
+                  'Add expenses, forward bank SMS and get your daily report in Telegram. The bot can read and add, but it can never move money.',
+                )}
+              </Text>
+            </View>
+            {me.data?.telegramLinked && !activeCode ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Icon name="check" size={16} color={s.positive} strokeWidth={2.4} />
+                <Text variant="callout" weight="500" style={{ flex: 1 }}>
+                  {t('Linked to @femate_uz_bot')}
+                </Text>
+                <Button title={t('Open')} variant="tinted" size="small" onPress={() => Linking.openURL(BOT_URL)} />
+              </View>
+            ) : activeCode ? (
+              <View style={{ alignItems: 'center', gap: 12 }}>
+                <CodeDigits value={activeCode.code} length={activeCode.code.length} />
+                <Text variant="footnote" color="secondary" style={{ textAlign: 'center', fontSize: 14 }} selectable>
+                  {t('Send /start {code} to @femate_uz_bot, or tap below.', { code: activeCode.code })}
+                </Text>
+                <View style={{ alignSelf: 'stretch' }}>
+                  <PillButton
+                    title={t('Open in Telegram')}
+                    icon="send"
+                    onPress={() => Linking.openURL(`${BOT_URL}?start=${activeCode.code}`)}
+                  />
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Icon name="clock" size={12} color={s.muted} strokeWidth={2.2} />
+                  <Text variant="caption" color="secondary">
+                    {t('Expires in {n} min · waiting for the bot…', { n: codeLeftMin })}
+                  </Text>
+                </View>
+              </View>
+            ) : (
+              <PillButton title={t('Get a link code')} icon="link" variant="secondary" onPress={getCode} loading={codeBusy} />
+            )}
+          </View>
+        </View>
+
+        <View>
+          <SectionTitle title={t('Security')} />
+          <SlateRow
+            icon="shieldCheck"
+            title={t('Agent permissions')}
+            right={value(perms.data?.agentEnabled === false ? t('Stopped') : (perms.data?.level ?? ''))}
+            onPress={() => router.navigate('/activity')}
+          />
+          <SlateRow
+            icon="logout"
+            title={t('Sign out')}
+            danger
+            last
+            onPress={async () => {
+              // A shared phone must not keep getting this account's pushes.
+              if (pushEnabled) {
+                await disableNotifications().catch(() => undefined);
+                setPushEnabled(false);
+              }
+              await signOut();
+              router.replace('/login');
+            }}
+          />
+        </View>
+
+        <View style={{ alignItems: 'center', gap: 8, paddingTop: 4 }}>
+          <LogoMark size={28} dark={dark} />
+          <Text variant="caption" color="secondary" style={{ textAlign: 'center' }}>
+            FeMate 0.1 · {usingMock ? t('demo data (no server)') : t('connected to server')}
           </Text>
-        ) : null}
-      </View>
+        </View>
+      </SlatePage>
 
       <PickerSheet
         visible={picker === 'time'}
@@ -385,116 +418,7 @@ export default function Settings() {
           />
         ))}
       </PickerSheet>
-
-      <View>
-        <SectionLabel>{t('Family')}</SectionLabel>
-        <View style={group}>
-          <ListRow
-            icon="family"
-            tile="#1C1C1E"
-            title={t('Family budget')}
-            value={family.data ? family.data.family.name : t('Set up')}
-            last
-            onPress={() => router.push('/family')}
-          />
-        </View>
-      </View>
-
-      <View>
-        <SectionLabel>{t('FeMate card')}</SectionLabel>
-        <View style={group}>
-          <ListRow icon="card" tile="#0E7A4B" title={t('Virtual card')} last onPress={() => router.push('/card')} />
-        </View>
-      </View>
-
-      <View>
-        <SectionLabel>{t('Telegram bot')}</SectionLabel>
-        <View style={{ ...group, padding: 16, gap: 12 }}>
-          <View style={{ flexDirection: 'row', gap: 12 }}>
-            <IconTile name="send" bg="#2AABEE" fg="#FFFFFF" size={30} iconSize={18} rounded={8} />
-            <Text variant="callout" color="body" style={{ flex: 1 }}>
-              {t(
-                'Add expenses, forward bank SMS and get your daily report in Telegram. The bot can read and add, but it can never move money.',
-              )}
-            </Text>
-          </View>
-          {me.data?.telegramLinked && !activeCode ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Icon name="check" size={16} color={c.accent} strokeWidth={2.4} />
-              <Text variant="callout" style={{ flex: 1 }}>
-                {t('Linked to @femate_uz_bot')}
-              </Text>
-              <Button title={t('Open')} variant="tinted" size="small" onPress={() => Linking.openURL(BOT_URL)} />
-            </View>
-          ) : activeCode ? (
-            <View style={{ alignItems: 'center', gap: 10, padding: 14, borderRadius: 14, backgroundColor: c.fill }}>
-              <Text selectable variant="largeTitle" tabular style={{ letterSpacing: 4, fontSize: 34 }}>
-                {activeCode.code}
-              </Text>
-              <Text variant="footnote" color="body" style={{ textAlign: 'center', fontSize: 14 }} selectable>
-                {t('Send /start {code} to @femate_uz_bot, or tap below.', { code: activeCode.code })}
-              </Text>
-              <Button
-                title={t('Open in Telegram')}
-                icon="send"
-                size="medium"
-                onPress={() => Linking.openURL(`${BOT_URL}?start=${activeCode.code}`)}
-                style={{ borderRadius: 14, height: 44, alignSelf: 'stretch' }}
-              />
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                <Icon name="clock" size={12} color={c.secondary} strokeWidth={2.2} />
-                <Text variant="caption" color="secondary">
-                  {t('Expires in {n} min · waiting for the bot…', { n: codeLeftMin })}
-                </Text>
-              </View>
-            </View>
-          ) : (
-            <Button
-              title={t('Get a link code')}
-              icon="link"
-              variant="tinted"
-              size="medium"
-              onPress={getCode}
-              loading={codeBusy}
-              style={{ borderRadius: 14, height: 48 }}
-            />
-          )}
-        </View>
-      </View>
-
-      <View style={group}>
-        <ListRow
-          icon="shieldCheck"
-          tile="#0E7A4B"
-          title={t('Agent permissions')}
-          value={perms.data?.agentEnabled === false ? t('Stopped') : perms.data?.level}
-          onPress={() => router.navigate('/activity')}
-        />
-        <ListRow
-          icon="logout"
-          tile={c.danger}
-          title={t('Sign out')}
-          destructive
-          last
-          onPress={async () => {
-            // A shared phone must not keep getting this account's pushes.
-            if (pushEnabled) {
-              await disableNotifications().catch(() => undefined);
-              setPushEnabled(false);
-            }
-            await signOut();
-            router.replace('/login');
-          }}
-        />
-      </View>
-
-      <View style={{ alignItems: 'center', gap: 8, paddingTop: 4 }}>
-        <LogoMark size={28} dark={dark} />
-        <Text variant="caption" color="secondary" style={{ textAlign: 'center' }}>
-          FeMate 0.1 · {usingMock ? t('demo data (no server)') : t('connected to server')}
-        </Text>
-      </View>
-    </SlatePage>
+    </>
   );
 }
 
