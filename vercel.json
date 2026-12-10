@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "cd frontend && npx -y pnpm@10 install --frozen-lockfile",
-  "buildCommand": "cd frontend && npx -y pnpm@10 --filter web build",
+  "installCommand": "cd frontend && npx -y pnpm@12.11.2 install --frozen-lockfile --filter web...",
+  "buildCommand": "cd frontend && npx -y pnpm@12.11.2 --filter web build",
   "outputDirectory": "frontend/apps/web/out",
   "headers": [
     {
