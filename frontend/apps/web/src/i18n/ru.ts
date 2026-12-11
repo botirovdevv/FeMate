@@ -115,5 +115,7 @@ export const ru: Dict = {
     made: 'Создано для Shenzhen International FinTechathon 2026.',
     product: 'Продукт',
     links: 'Ссылки',
+    privacy: 'Политика конфиденциальности',
+    support: 'Поддержка',
   },
 };

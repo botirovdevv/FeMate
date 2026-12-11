@@ -662,4 +662,10 @@ export const uz: Record<string, string> = {
   'The agent did it. It’s in the audit log.': 'Agent bajardi. Bu audit jurnalida bor.',
   'Your balances are up to date.': 'Balanslaringiz yangilandi.',
   Security: 'Xavfsizlik',
+  'Delete account': 'Hisobni o‘chirish',
+  'Delete your account?': 'Hisobingiz o‘chirilsinmi?',
+  'Your accounts, history and FeMate card are deleted for good. If you manage a family, the family is deleted for everyone in it. This can’t be undone.': 'Hisoblaringiz, tarixingiz va FeMate kartangiz butunlay o‘chiriladi. Agar oilani boshqarsangiz, oila uning barcha a’zolari uchun o‘chiriladi. Buni qaytarib bo‘lmaydi.',
+  Help: 'Yordam',
+  'Privacy policy': 'Maxfiylik siyosati',
+  Support: 'Qo‘llab-quvvatlash',
 };

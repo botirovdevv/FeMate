@@ -113,5 +113,7 @@ export const uz = {
     made: 'Shenzhen International FinTechathon 2026 uchun yaratilgan.',
     product: 'Mahsulot',
     links: 'Havolalar',
+    privacy: 'Maxfiylik siyosati',
+    support: 'Qo‘llab-quvvatlash',
   },
 };

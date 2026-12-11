@@ -18,8 +18,12 @@ import { useSettings, type Appearance } from '@/store/settings';
 import { useTheme } from '@/theme';
 import { LANGS, useT } from '@/i18n';
 import { PopIn } from '@/components/motion';
+import { ask } from '@/components/TxRow';
 
 const BOT_URL = 'https://t.me/femate_uz_bot';
+
+const PRIVACY_URL = 'https://femate-app.vercel.app/privacy';
+const SUPPORT_URL = 'https://femate-app.vercel.app/support';
 
 const REPORT_TIMES = ['18:00', '19:00', '20:00', '20:30', '21:00', '21:30', '22:00', '23:00'];
 
@@ -131,6 +135,35 @@ export default function Settings() {
   const codeLeftMin = code ? Math.ceil((Date.parse(code.expiresAt) - now) / 60_000) : 0;
   // A code is done once it expires or the bot has linked the chat.
   const activeCode = code && codeLeftMin > 0 && !me.data?.telegramLinked ? code : null;
+
+  const leave = async () => {
+    // A shared phone must not keep getting this account's pushes.
+    if (pushEnabled) {
+      await disableNotifications().catch(() => undefined);
+      setPushEnabled(false);
+    }
+    await signOut();
+    router.replace('/login');
+  };
+
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const deleteAccount = async () => {
+    setDeleteError(null);
+    try {
+      await api.deleteAccount();
+      haptic('success');
+      await leave();
+    } catch (e) {
+      setDeleteError(errorMessage(e));
+    }
+  };
+  const askDelete = () =>
+    ask(
+      t('Delete your account?'),
+      t('Your accounts, history and FeMate card are deleted for good. If you manage a family, the family is deleted for everyone in it. This can’t be undone.'),
+      t('Delete'),
+      () => void deleteAccount(),
+    );
 
   // Value + chevron on the right of a row, like the rest of the Slate pages.
   const value = (text: string, opts?: { color?: string; chevron?: boolean }) => (
@@ -346,21 +379,19 @@ export default function Settings() {
             right={value(perms.data?.agentEnabled === false ? t('Stopped') : (perms.data?.level ?? ''))}
             onPress={() => router.navigate('/activity')}
           />
-          <SlateRow
-            icon="logout"
-            title={t('Sign out')}
-            danger
-            last
-            onPress={async () => {
-              // A shared phone must not keep getting this account's pushes.
-              if (pushEnabled) {
-                await disableNotifications().catch(() => undefined);
-                setPushEnabled(false);
-              }
-              await signOut();
-              router.replace('/login');
-            }}
-          />
+          <SlateRow icon="logout" title={t('Sign out')} danger onPress={leave} />
+          <SlateRow icon="trash" title={t('Delete account')} danger last onPress={askDelete} />
+          {deleteError ? (
+            <View style={{ marginTop: 8 }}>
+              <Notice tone="info" text={deleteError} />
+            </View>
+          ) : null}
+        </View>
+
+        <View>
+          <SectionTitle title={t('Help')} />
+          <SlateRow icon="lock" title={t('Privacy policy')} right={value('')} onPress={() => Linking.openURL(PRIVACY_URL)} />
+          <SlateRow icon="mail" title={t('Support')} right={value('')} last onPress={() => Linking.openURL(SUPPORT_URL)} />
         </View>
 
         <View style={{ alignItems: 'center', gap: 8, paddingTop: 4 }}>

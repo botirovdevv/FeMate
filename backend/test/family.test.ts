@@ -260,6 +260,7 @@ describe('family card', () => {
         return { pan: '4111111111117777', cvv: '123', expMonth: '06', expYear: '2031' };
       },
       async setPaused() {},
+      async closeCard() {},
       async simulatePurchase({ amountCents, descriptor, mcc }) {
         const token = `lith_tx_${++n}`;
         await t.app.inject({

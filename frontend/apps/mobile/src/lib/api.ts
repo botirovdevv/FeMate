@@ -172,6 +172,8 @@ export const api = {
   register: (b: RegisterBody) => (usingMock ? mockApi.register(b) : http<AuthResponse>('POST', '/auth/register', b)),
   me: () => (usingMock ? mockApi.me() : http<User>('GET', '/me')),
   updateMe: (b: UpdateMeBody) => (usingMock ? mockApi.updateMe(b) : http<User>('PATCH', '/me', b)),
+  // shortcut: mock mode has no account to delete, so it only signs out.
+  deleteAccount: () => (usingMock ? Promise.resolve(null) : http<null>('DELETE', '/me')),
   connectBank: (b: ConnectBankBody) => (usingMock ? mockApi.connectBank(b) : http<{ accounts: Account[] }>('POST', '/bank/connect', b)),
   accounts: () => (usingMock ? mockApi.accounts() : http<Account[]>('GET', '/accounts')),
   deposit: (b: DepositBody) => (usingMock ? mockApi.deposit(b) : http<MoneyResponse>('POST', '/accounts/deposit', b)),

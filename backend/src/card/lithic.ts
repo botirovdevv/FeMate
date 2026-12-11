@@ -18,6 +18,8 @@ export interface CardIssuer {
   /** Full number and CVV, straight from Lithic (sandbox returns them; production needs PCI). */
   cardDetails(token: string): Promise<{ pan: string; cvv: string; expMonth: string; expYear: string }>;
   setPaused(token: string, paused: boolean): Promise<void>;
+  /** Closes the card for good (Lithic CLOSED cannot be reopened). */
+  closeCard(token: string): Promise<void>;
   /** Sandbox: a purchase as if from a merchant. Lithic sends it to our ASA endpoint first. Returns its token. */
   simulatePurchase(p: { pan: string; amountCents: number; descriptor: string; mcc?: string }): Promise<string>;
 }
@@ -69,6 +71,9 @@ export function createLithic(apiKey: string, env: 'sandbox' | 'production'): Car
     },
     async setPaused(token, paused) {
       await call('PATCH', `/v1/cards/${encodeURIComponent(token)}`, { state: paused ? 'PAUSED' : 'OPEN' });
+    },
+    async closeCard(token) {
+      await call('PATCH', `/v1/cards/${encodeURIComponent(token)}`, { state: 'CLOSED' });
     },
     async simulatePurchase({ pan, amountCents, descriptor, mcc }) {
       const r = await call<{ token: string }>('POST', '/v1/simulate/authorize', {

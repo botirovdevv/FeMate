@@ -12,7 +12,7 @@ const PAN = '4111111289144142';
 
 /** Lithic stand-in: simulated purchases call our ASA endpoint like Lithic does. */
 function fakeLithic() {
-  const state = { paused: false, created: 0, asa: async (_body: object) => {} };
+  const state = { paused: false, closed: false, created: 0, asa: async (_body: object) => {} };
   let n = 0;
   const issuer: CardIssuer = {
     sandbox: true,
@@ -25,6 +25,9 @@ function fakeLithic() {
     },
     async setPaused(_t, paused) {
       state.paused = paused;
+    },
+    async closeCard() {
+      state.closed = true;
     },
     async simulatePurchase({ amountCents, descriptor, mcc }) {
       const token = `lith_tx_${++n}`;
@@ -90,6 +93,14 @@ describe('FeMate card', () => {
     expect(log).toEqual(expect.arrayContaining(['card.issue', 'card.reveal']));
     // The full number never reaches the audit log.
     expect(JSON.stringify((await t.call('GET', '/audit/export')).body)).not.toContain(PAN);
+  });
+
+  it('deleting the account closes the card; the demo account comes back fresh', async () => {
+    const lithic = await withCard();
+    expect((await t.app.inject({ method: 'DELETE', url: '/api/v1/me', headers: { authorization: `Bearer ${t.token}` } })).statusCode).toBe(204);
+    expect(lithic.state.closed).toBe(true);
+    // Demo: same id again, so the old token still works, but the card is gone.
+    expect((await t.call<CardStatus>('GET', '/card')).body.card).toBeNull();
   });
 
   it('approves a purchase: debits the card, records it in UZS with the USD original, idempotent on retry', async () => {

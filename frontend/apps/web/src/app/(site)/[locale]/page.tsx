@@ -549,6 +549,8 @@ function Footer({ t, locale }: { t: Dict; locale: Locale }) {
             [config.apk.href, `APK · v${config.apk.version}`],
             [config.telegram, 'Telegram bot'],
             [config.github, 'GitHub'],
+            ['/privacy/', t.footer.privacy],
+            ['/support/', t.footer.support],
           ]}
         />
       </div>

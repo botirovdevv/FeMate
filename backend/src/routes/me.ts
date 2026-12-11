@@ -4,7 +4,8 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
 import { changeCurrency } from '../bank/currency';
-import { users } from '../db/schema';
+import { DEMO, DEMO_MEMBER, resetDemo } from '../db/demo';
+import { cards, users } from '../db/schema';
 import { notFound } from '../lib/errors';
 import { toUser } from '../lib/serialize';
 import { parse } from '../lib/validate';
@@ -41,5 +42,16 @@ export async function meRoutes(app: FastifyInstance) {
       : await db.select().from(users).where(eq(users.id, req.userId));
     if (!u) throw notFound('User');
     return toUser(u);
+  });
+
+  // App Store 5.1.1(v): an account made in the app can be deleted in the app. Every row cascades from users.
+  app.delete('/me', async (req, reply) => {
+    const [card] = await db.select().from(cards).where(eq(cards.userId, req.userId));
+    // The ASA endpoint already declines cards it no longer knows, so a failed close doesn't block the deletion.
+    if (card && app.cards) await app.cards.closeCard(card.lithicToken).catch((e: unknown) => req.log.warn(e, 'closing the Lithic card failed'));
+    // The shared demo accounts come back fresh, so the review login keeps working.
+    if (req.userId === DEMO.id || req.userId === DEMO_MEMBER.id) await resetDemo(db);
+    else await db.delete(users).where(eq(users.id, req.userId));
+    return reply.status(204).send();
   });
 }

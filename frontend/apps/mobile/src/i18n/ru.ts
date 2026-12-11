@@ -657,4 +657,10 @@ export const ru: Record<string, string> = {
   'The agent did it. It’s in the audit log.': 'Агент выполнил. Это есть в журнале аудита.',
   'Your balances are up to date.': 'Ваши балансы обновлены.',
   Security: 'Безопасность',
+  'Delete account': 'Удалить аккаунт',
+  'Delete your account?': 'Удалить аккаунт?',
+  'Your accounts, history and FeMate card are deleted for good. If you manage a family, the family is deleted for everyone in it. This can’t be undone.': 'Ваши счета, история и карта FeMate будут удалены навсегда. Если вы управляете семьёй, она удалится для всех её участников. Это нельзя отменить.',
+  Help: 'Помощь',
+  'Privacy policy': 'Политика конфиденциальности',
+  Support: 'Поддержка',
 };

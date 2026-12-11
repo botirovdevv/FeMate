@@ -44,6 +44,7 @@ export async function setup(opts: { stt?: SttProvider | null; cards?: CardIssuer
     db,
     app,
     call,
+    token,
     close: async () => {
       await app.close();
       await client.close();

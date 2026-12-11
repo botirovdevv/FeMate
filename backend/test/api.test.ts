@@ -39,6 +39,17 @@ describe('auth and basics', () => {
     expect((await t.call<User>('GET', '/me')).body).toMatchObject({ name: 'Aziz', monthlyIncome: 4_000_000 });
   });
 
+  it('a user deletes their account and everything in it', async () => {
+    const reg = await t.app.inject({ method: 'POST', url: '/api/v1/auth/register', payload: { email: 'del@x.uz', password: 'secret1', name: 'D' } });
+    const headers = { authorization: `Bearer ${reg.json<{ token: string }>().token}` };
+    await t.app.inject({ method: 'POST', url: '/api/v1/bank/connect', headers, payload: { scopes: ['read_balance'], level: 'L1' } });
+    expect((await t.app.inject({ method: 'DELETE', url: '/api/v1/me', headers })).statusCode).toBe(204);
+    expect((await t.app.inject({ url: '/api/v1/me', headers })).statusCode).toBe(401);
+    const again = await t.app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email: 'del@x.uz', password: 'secret1' } });
+    expect(again.statusCode).toBe(401);
+    expect(await t.db.select().from(accounts).where(eq(accounts.userId, reg.json<{ user: User }>().user.id))).toEqual([]);
+  });
+
   it('new user: connect bank opens empty accounts with no history and sets limits to the level maximum', async () => {
     const reg = await t.app.inject({ method: 'POST', url: '/api/v1/auth/register', payload: { email: 'b@x.uz', password: 'secret1', name: 'B' } });
     const auth = { authorization: `Bearer ${reg.json<{ token: string }>().token}` };
