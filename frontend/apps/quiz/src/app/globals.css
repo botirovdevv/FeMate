@@ -1,0 +1,64 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-navy: #101828;
+  --color-green: #16a36a;
+  --color-mint: #39d98a;
+  --color-paper: #f6f8fa;
+  --color-sun: #ffd166;
+  --color-violet: #8b7cff;
+  --color-ink-2: #475467;
+  --color-line: #e4e7ec;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-manrope), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  background: var(--color-paper);
+}
+body {
+  color: var(--color-navy);
+  min-height: 100dvh;
+  overflow-x: hidden;
+}
+::selection {
+  background: var(--color-mint);
+  color: var(--color-navy);
+}
+
+.mascot-float { animation: float 4.5s ease-in-out infinite; }
+.mascot-coin { animation: coin 3.2s ease-in-out infinite; }
+@keyframes float { 50% { transform: translateY(-10px) rotate(-2deg); } }
+@keyframes coin { 50% { transform: translateY(6px) rotate(14deg); } }
+
+input[type='range'] {
+  appearance: none;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--color-green) var(--fill, 50%), var(--color-line) var(--fill, 50%));
+  outline-offset: 6px;
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: #fff;
+  border: 3px solid var(--color-green);
+  box-shadow: 0 6px 16px -4px rgb(22 163 106 / 0.5);
+  cursor: grab;
+}
+input[type='range']::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #fff;
+  border: 3px solid var(--color-green);
+  cursor: grab;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot-float, .mascot-coin { animation: none; }
+}

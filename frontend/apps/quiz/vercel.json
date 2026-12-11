@@ -1,0 +1,4 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "cd ../.. && npx -y pnpm@12.11.2 install --frozen-lockfile --filter quiz..."
+}
