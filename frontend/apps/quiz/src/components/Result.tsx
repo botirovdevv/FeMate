@@ -8,6 +8,7 @@ import { money, SITE, UI } from '@/i18n';
 import { Icon } from './icons';
 import { Mascot } from './Mascot';
 import { drawCard } from './shareCard';
+import { FemateCta } from './FemateCta';
 
 const rise = (i: number) => ({ initial: { opacity: 0, y: 24 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: '-40px' }, transition: { duration: 0.6, delay: i * 0.06, ease: [0.22, 1, 0.36, 1] as const } });
 
@@ -198,6 +199,8 @@ export function Result({ result, answers, lang, onRetake }: { result: R; answers
         )}
 
         <WhatIf lang={lang} daily={daily} setDaily={setDaily} wide={!leak} />
+
+        <FemateCta p={p} lang={lang} />
       </div>
 
       <p className="mt-8 text-center text-xs text-ink-2">{UI.disclaimer[lang]}</p>

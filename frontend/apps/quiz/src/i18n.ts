@@ -1,6 +1,8 @@
 import type { L, Lang } from './quiz/questions';
 
 export const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://femate-quiz.vercel.app';
+// Where every "How FeMate can help" button goes: the FeMate product site with the app download.
+export const FEMATE_APP_URL = process.env.NEXT_PUBLIC_FEMATE_APP_URL ?? 'https://femate-app.vercel.app';
 export const SITE_SHORT = SITE.replace(/^https?:\/\//, '');
 
 export const pick = (l: L, lang: Lang) => l[lang];
@@ -52,6 +54,8 @@ export const UI = {
     en: 'This is an educational personality quiz, not professional financial advice.',
   },
   score: { uz: 'ball', en: 'score' },
+  ctaFoot: { uz: 'FeMate bilan pulingizni yaxshiroq tushunishni boshlang.', en: 'Start understanding your money better with FeMate.' },
+  ctaMeta: { uz: 'Android · bepul', en: 'Android · free' },
   sum: { uz: 'so‘m', en: 'UZS' },
 } satisfies Record<string, L | L[]>;
 
